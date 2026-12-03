@@ -1,0 +1,122 @@
+name: CCI-HB verification
+
+# CCI-HB-VSA v1.2.0 merge backstop: relative-link graph, context resolution and
+# changed-file authority boundary. Unit tests (including the CCI-HB tool tests in
+# tests/) run in the repo's main test workflow.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify relative-link graph
+        run: python link_check.py check-links . --all > /dev/null
+
+      - name: Verify canonical context resolution
+        run: |
+          python context_resolver.py resolve . src/preflight_validator/rules/engine.py > /tmp/resolved.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path('/tmp/resolved.json').read_text())
+          expected = ['AGENTS.md', 'src/AGENTS.md', 'src/preflight_validator/AGENTS.md']
+          assert data['instruction_chain'] == expected, data
+          assert data['authority_root'] == 'src/preflight_validator/rules', data
+          PY
+
+      - name: Enforce changed-file authority boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+              BASE="$(git rev-list --max-parents=0 HEAD)"
+            fi
+          fi
+
+          # Deletions and both sides of a rename count as mutations (--no-renames => D + A).
+          mapfile -t FILES < <(git diff --name-only --no-renames --diff-filter=ACDMT "$BASE"...HEAD)
+          if [[ ${#FILES[@]} -eq 0 ]]; then
+            echo "No changed files to validate."
+            exit 0
+          fi
+
+          # Adoption bootstrap: the change that introduces CCI-HB is a repo-wide
+          # restructure by definition. It runs once, when the base commit has no
+          # context_resolver.py; every later change gets slice inference below.
+          if ! git cat-file -e "$BASE:context_resolver.py" 2>/dev/null; then
+            echo "Base has no context_resolver.py: CCI-HB adoption change, validating at repo root authority."
+            python context_resolver.py check-boundary . . --files "${FILES[@]}"
+            exit 0
+          fi
+
+          TARGET="$(python - . "${FILES[@]}" <<'PY'
+          from __future__ import annotations
+
+          import os
+          import sys
+          from pathlib import Path, PurePosixPath
+
+          repo = Path(sys.argv[1]).resolve()
+          files = [PurePosixPath(item) for item in sys.argv[2:]]
+          src_slices = sorted(
+              {"/".join(path.parts[:2]) for path in files if len(path.parts) >= 2 and path.parts[0] == "src"}
+          )
+
+          if len(src_slices) > 1:
+              print("ERROR: change spans multiple src slices", file=sys.stderr)
+              for item in src_slices:
+                  print(f"  - {item}", file=sys.stderr)
+              raise SystemExit(2)
+
+          if len(src_slices) == 1:
+              target = src_slices[0]
+              outsiders = [str(path) for path in files if not (str(path) == target or str(path).startswith(target + "/"))]
+              if outsiders:
+                  print(f"ERROR: {target} change also mutates files outside that slice", file=sys.stderr)
+                  for item in outsiders:
+                      print(f"  - {item}", file=sys.stderr)
+                  raise SystemExit(2)
+              print(target)
+              raise SystemExit(0)
+
+          parents = [str(path.parent) for path in files]
+          common = os.path.commonpath(parents) if parents else "."
+          if common in {"", "."}:
+              print(".")
+              raise SystemExit(0)
+
+          candidate = repo / common
+          while candidate != repo:
+              if (candidate / "AGENTS.md").is_file():
+                  print(candidate.relative_to(repo).as_posix())
+                  raise SystemExit(0)
+              candidate = candidate.parent
+          print(".")
+          PY
+          )"
+
+          echo "Resolved CI authority target: $TARGET"
+          python context_resolver.py check-boundary . "$TARGET" --files "${FILES[@]}"

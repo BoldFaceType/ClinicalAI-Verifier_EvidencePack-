@@ -8,12 +8,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from support import cleanup_temp_dir, make_temp_dir
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from evidence_packer.cli import main as evidence_main
 from preflight_validator.cli import main as preflight_main
+from shared_core.testing import cleanup_temp_dir, make_temp_dir
 
 
 class CliTests(unittest.TestCase):

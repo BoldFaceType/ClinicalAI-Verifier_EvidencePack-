@@ -16,7 +16,10 @@ A portfolio-grade toolkit for two adjacent clinical data problems:
 
 ```
 src/
-â”œâ”€â”€ cli_common.py                        # Shared Palette, prompt, banner utilities
+â”œâ”€â”€ AGENTS.md                            # CCI-HB: src-level invariants (cross-slice = contracts only)
+â”œâ”€â”€ shared_core/                         # First-class shared slice (read-only for feature slices)
+â”‚   â”œâ”€â”€ cli_common.py                    # Shared Palette, prompt, banner utilities
+â”‚   â””â”€â”€ testing.py                       # Shared test temp-dir helpers
 â”œâ”€â”€ preflight_validator/
 â”‚   â”œâ”€â”€ cli.py                           # validate-dsfe CLI entrypoint
 â”‚   â”œâ”€â”€ pipeline.py                      # run_validation() orchestrator
@@ -40,6 +43,8 @@ src/
 ```
 
 Both tools follow **Vertical Slice Architecture**: each module owns its schema, rules, pipeline, reports, and tests end-to-end.
+
+The tree follows the CCI-HB-VSA layout (v1.2.0): each slice under `src/` carries its own `AGENTS.md` and `tests/`, shared code lives in `src/shared_core/`, and `AGENTS.md` files cascade root → `src/` → slice. See [`docs/cci-hb/`](docs/cci-hb/CONTEXT-RESOLUTION.md) for the rules and [Agent worktrees](#agent-worktrees-cci-hb) below for the tooling.
 
 ---
 
@@ -66,7 +71,7 @@ Common dev/run targets:
 ```bash
 make install   # pip install -e ".[parquet]" + dev deps
 make lint      # ruff check src tests
-make test      # unittest discover -s tests
+make test      # unittest: repo-level tests/ + per-slice src/<slice>/tests/
 make validate  # validate-dsfe against examples/preflight/dsfe_input.csv
 make pack      # evidence-packer against examples/evidence/
 make clean     # remove caches, build artifacts, and out/
@@ -255,13 +260,30 @@ evidence-packer --wizard
 
 ---
 
+## Agent worktrees (CCI-HB)
+
+One task = one slice = one branch/worktree. The tooling is stdlib-only:
+
+```bash
+git config core.hooksPath .githooks                 # once per clone: link + boundary pre-commit hook
+scripts/spawn_worktree.sh evidence_packer           # .worktrees/evidence_packer on feat/evidence_packer
+python context_resolver.py resolve . src/preflight_validator/rules/engine.py
+python context_resolver.py check-boundary . src/evidence_packer --staged
+python link_check.py check-links . --all
+```
+
+A slice commit may only touch its own `src/<slice>/` subtree (code, tests, fixtures). Changes to `src/shared_core/` get their own task and worktree. Repo-level work (docs, CI, packaging, `tests/`) commits with no slice; a deliberate repo-wide change uses `CCI_HB_TARGET=. git commit`. The `CCI-HB verification` workflow re-checks all of this on every PR.
+
+---
+
 ## Development
 
 See [Deployment & Configuration](#deployment--configuration) for `make test` / `make lint` / `make validate` / `make pack`. Equivalent direct commands:
 
 ```bash
-# Run all tests (17 tests across both modules)
+# Run all tests: repo-level (CLI + CCI-HB tooling), then per-slice tests
 PYTHONPATH=src python -m unittest discover -s tests -v
+python -m unittest discover -s src -t src -v
 
 # Lint
 ruff check src/ tests/

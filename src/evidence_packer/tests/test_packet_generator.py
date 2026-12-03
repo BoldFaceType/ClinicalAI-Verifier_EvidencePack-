@@ -5,17 +5,16 @@ import sys
 import unittest
 from pathlib import Path
 
-from support import cleanup_temp_dir, make_temp_dir
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 from evidence_packer.pipeline import run_packaging
+from shared_core.testing import cleanup_temp_dir, make_temp_dir
 
 
 class PacketGeneratorTests(unittest.TestCase):
     def test_pipeline_generates_packet_outputs(self) -> None:
-        sample_claim = Path(__file__).resolve().parents[1] / "samples" / "claimresponse_denied.json"
-        sample_notes = Path(__file__).resolve().parents[1] / "samples" / "clinical_notes"
+        sample_claim = Path(__file__).resolve().parents[3] / "samples" / "claimresponse_denied.json"
+        sample_notes = Path(__file__).resolve().parents[3] / "samples" / "clinical_notes"
         temp_path = make_temp_dir("packet_generator")
         try:
             output_dir = temp_path / "out"

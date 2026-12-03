@@ -5,12 +5,11 @@ import sys
 import unittest
 from pathlib import Path
 
-from support import cleanup_temp_dir, make_temp_dir
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 from evidence_packer.llm.evidence_extractor import EvidenceExtractionResponse
 from evidence_packer.pipeline import run_packaging
+from shared_core.testing import cleanup_temp_dir, make_temp_dir
 
 
 class MixedAIClient:
