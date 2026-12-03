@@ -56,7 +56,8 @@ jobs:
             fi
           fi
 
-          mapfile -t FILES < <(git diff --name-only --diff-filter=ACMR "$BASE"...HEAD)
+          # Deletions and both sides of a rename count as mutations (--no-renames => D + A).
+          mapfile -t FILES < <(git diff --name-only --no-renames --diff-filter=ACDMT "$BASE"...HEAD)
           if [[ ${#FILES[@]} -eq 0 ]]; then
             echo "No changed files to validate."
             exit 0

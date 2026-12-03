@@ -5,10 +5,11 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 RESOLVER="$REPO_ROOT/context_resolver.py"
 
 # Full-graph link check runs first and unconditionally: a staged delete/rename
-# (filtered out below by ACMR) can still break links in untouched files.
+# can break links in untouched files.
 python "$REPO_ROOT/link_check.py" check-links "$REPO_ROOT" --all >/dev/null
 
-mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACMR)
+# Deletions and both sides of a rename count as mutations (--no-renames => D + A).
+mapfile -t STAGED < <(git diff --cached --name-only --no-renames --diff-filter=ACDMT)
 if [[ ${#STAGED[@]} -eq 0 ]]; then
   exit 0
 fi

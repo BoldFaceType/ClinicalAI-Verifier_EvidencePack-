@@ -204,7 +204,10 @@ def staged_files(repo_root: Path) -> list[Path]:
                 "diff",
                 "--cached",
                 "--name-only",
-                "--diff-filter=ACMR",
+                # Deletions and both sides of a rename are mutations too:
+                # --no-renames reports a rename as D(old) + A(new).
+                "--no-renames",
+                "--diff-filter=ACDMT",
             ],
             cwd=repo_root,
             check=True,

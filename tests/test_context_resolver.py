@@ -173,5 +173,35 @@ class CliTests(RepoFixture):
         self.assertIn("src/slice-b/core.py", proc.stderr)
 
 
+    def _git_baseline(self) -> None:
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.invalid"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "CCI Test"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-qm", "baseline"], cwd=self.root, check=True)
+
+    @unittest.skipUnless(shutil.which("git"), "git executable required")
+    def test_staged_sibling_deletion_is_blocked(self) -> None:
+        self._git_baseline()
+        (self.root / "src" / "slice-a" / "core.py").write_text("x = 11\n", encoding="utf-8")
+        subprocess.run(["git", "add", "src/slice-a/core.py"], cwd=self.root, check=True)
+        subprocess.run(["git", "rm", "-q", "src/slice-b/core.py"], cwd=self.root, check=True)
+
+        proc = self.run_cli("check-boundary", str(self.root), "src/slice-a", "--staged")
+        self.assertEqual(proc.returncode, cr.EXIT_BOUNDARY)
+        self.assertIn("src/slice-b/core.py", proc.stderr)
+
+    @unittest.skipUnless(shutil.which("git"), "git executable required")
+    def test_staged_rename_out_of_sibling_is_blocked(self) -> None:
+        self._git_baseline()
+        subprocess.run(
+            ["git", "mv", "src/slice-b/core.py", "src/slice-a/moved.py"], cwd=self.root, check=True
+        )
+
+        proc = self.run_cli("check-boundary", str(self.root), "src/slice-a", "--staged")
+        self.assertEqual(proc.returncode, cr.EXIT_BOUNDARY)
+        self.assertIn("src/slice-b/core.py", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
