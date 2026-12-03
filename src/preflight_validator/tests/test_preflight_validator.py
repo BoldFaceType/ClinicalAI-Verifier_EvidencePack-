@@ -5,11 +5,10 @@ import sys
 import unittest
 from pathlib import Path
 
-from support import cleanup_temp_dir, make_temp_dir
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 from preflight_validator.pipeline import run_validation
+from shared_core.testing import cleanup_temp_dir, make_temp_dir
 
 
 class PreflightValidatorTests(unittest.TestCase):

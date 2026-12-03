@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+RESOLVER="$REPO_ROOT/context_resolver.py"
+
+# Full-graph link check runs first and unconditionally: a staged delete/rename
+# (filtered out below by ACMR) can still break links in untouched files.
+python "$REPO_ROOT/link_check.py" check-links "$REPO_ROOT" --all >/dev/null
+
+mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACMR)
+if [[ ${#STAGED[@]} -eq 0 ]]; then
+  exit 0
+fi
+
+if [[ -n "${CCI_HB_TARGET:-}" ]]; then
+  TARGET="$CCI_HB_TARGET"
+else
+  TARGET="$(python - "$REPO_ROOT" "${STAGED[@]}" <<'PY'
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path, PurePosixPath
+
+repo = Path(sys.argv[1]).resolve()
+files = [PurePosixPath(item) for item in sys.argv[2:]]
+
+src_slices = sorted(
+    {"/".join(path.parts[:2]) for path in files if len(path.parts) >= 2 and path.parts[0] == "src"}
+)
+
+if len(src_slices) > 1:
+    print("ERROR: staged commit spans multiple src slices:", file=sys.stderr)
+    for item in src_slices:
+        print(f"  - {item}", file=sys.stderr)
+    print("Use separate slice commits/worktrees.", file=sys.stderr)
+    raise SystemExit(2)
+
+if len(src_slices) == 1:
+    target = src_slices[0]
+    outsiders = [str(path) for path in files if not (str(path) == target or str(path).startswith(target + "/"))]
+    if outsiders:
+        print(f"ERROR: slice commit for {target} also mutates files outside its authority:", file=sys.stderr)
+        for item in outsiders:
+            print(f"  - {item}", file=sys.stderr)
+        print("Use a separate repo-level task, or explicitly set CCI_HB_TARGET=. for a deliberate repository-wide maintenance commit.", file=sys.stderr)
+        raise SystemExit(2)
+    print(target)
+    raise SystemExit(0)
+
+parents = [str(path.parent) for path in files]
+common = os.path.commonpath(parents) if parents else "."
+if common in {"", "."}:
+    print(".")
+    raise SystemExit(0)
+
+candidate = repo / common
+while candidate != repo:
+    if (candidate / "AGENTS.md").is_file():
+        print(candidate.relative_to(repo).as_posix())
+        raise SystemExit(0)
+    candidate = candidate.parent
+print(".")
+PY
+)"
+fi
+
+python "$RESOLVER" check-boundary "$REPO_ROOT" "$TARGET" --staged >/dev/null
+printf 'CCI-HB boundary check passed: target=%s files=%s\n' "$TARGET" "${#STAGED[@]}"

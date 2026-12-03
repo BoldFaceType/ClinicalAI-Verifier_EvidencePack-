@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from cli_common import (
+from evidence_packer.pipeline import run_packaging
+from shared_core.cli_common import (
     Palette,
     build_error_payload,
     confirm,
@@ -14,7 +15,6 @@ from cli_common import (
     prompt_choice,
     prompt_text,
 )
-from evidence_packer.pipeline import run_packaging
 
 ParserConfig = dict[str, Path | bool | str]
 

@@ -3,7 +3,7 @@
 # Usage: make <target>
 #   make install   Install package + dev deps (editable)
 #   make lint      Run ruff
-#   make test      Run unit tests
+#   make test      Run unit tests (repo-level tests/ + per-slice src/<slice>/tests/)
 #   make validate  Run validate-dsfe against the sample input
 #   make pack      Run evidence-packer against the sample claim/notes
 #   make clean     Remove caches, build artifacts, and sample run output
@@ -24,6 +24,7 @@ lint:
 
 test:
 	$(PYTHON) -m unittest discover -s tests -v
+	$(PYTHON) -m unittest discover -s src -t src -v
 
 validate:
 	validate-dsfe $(SAMPLE_DSFE) $(OUT_DIR)/validate

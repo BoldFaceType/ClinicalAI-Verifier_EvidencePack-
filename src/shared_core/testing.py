@@ -4,7 +4,7 @@ import shutil
 import uuid
 from pathlib import Path
 
-TEST_ROOT = Path(__file__).resolve().parents[1] / ".test_runs"
+TEST_ROOT = Path(__file__).resolve().parents[2] / ".test_runs"
 
 
 def make_temp_dir(name: str) -> Path:
