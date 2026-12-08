@@ -35,6 +35,8 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# Slice tests live inside each slice (CCI-HB-VSA locality); keep them out of the wheel.
+exclude = ["*.tests", "*.tests.*"]
 
 [tool.ruff]
 line-length = 100

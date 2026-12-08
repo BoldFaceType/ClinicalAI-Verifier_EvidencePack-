@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from cli_common import (
+from preflight_validator.pipeline import run_validation
+from shared_core.cli_common import (
     Palette,
     build_error_payload,
     confirm,
@@ -14,7 +15,6 @@ from cli_common import (
     prompt_choice,
     prompt_text,
 )
-from preflight_validator.pipeline import run_validation
 
 ParserConfig = dict[str, Path]
 

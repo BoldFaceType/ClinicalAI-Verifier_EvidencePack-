@@ -15,3 +15,5 @@ __pycache__/
 
 # Makefile/docker output
 out/
+# CCI-HB isolated slice worktrees
+.worktrees/

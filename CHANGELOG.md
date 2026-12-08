@@ -7,6 +7,24 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+**Layout: CCI-HB-VSA v1.2.0** (pure restructure, no behavior change)
+- `src/cli_common.py` moved to `src/shared_core/cli_common.py`; both CLIs import `shared_core.cli_common`.
+- `tests/support.py` moved to `src/shared_core/testing.py`.
+- Slice tests moved into their slices: `src/evidence_packer/tests/` (6 modules), `src/preflight_validator/tests/` (1 module). `tests/test_cli.py` stays repo-level because it covers both CLIs.
+- Test command is now two discovers: `tests/` and `src/` (Makefile, CI). Same 22 product tests.
+- Wheel excludes `*.tests` packages.
+
+### Added
+- Cascading `AGENTS.md`: root, `src/`, `src/shared_core/`, `src/preflight_validator/`, `src/evidence_packer/`.
+- CCI-HB tooling (stdlib only): `context_resolver.py`, `link_check.py`, `.githooks/pre-commit`, `scripts/spawn_worktree.sh`, their tests in `tests/`, spec docs in `docs/cci-hb/`.
+- `.github/workflows/cci-hb.yml`: link graph, context resolution and changed-file slice-boundary gate.
+
+---
+
 ## [0.3.0] â€” 2026-06-12
 
 ### Added
