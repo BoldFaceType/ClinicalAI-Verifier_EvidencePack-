@@ -15,5 +15,35 @@
         "quote": "Authorization approval was documented on 2025-08-12."
       }
     ]
+  },
+  {
+    "case_id": "medical_necessity_synthetic_002",
+    "claim_response": "evals/fixtures/synthetic_medical_necessity/claim.json",
+    "notes_dir": "evals/fixtures/synthetic_medical_necessity/supporting_notes",
+    "expected_verified_quotes": [
+      {
+        "source": "synthetic_assessment.txt",
+        "quote": "Medical necessity was documented in the synthetic assessment."
+      }
+    ],
+    "expected_rejected_quotes": [
+      {
+        "source": "synthetic_assessment.txt",
+        "quote": "Medical necessity was approved by the payer."
+      }
+    ]
+  },
+  {
+    "case_id": "no_supporting_note_synthetic_003",
+    "claim_response": "evals/fixtures/synthetic_medical_necessity/claim.json",
+    "notes_dir": "evals/fixtures/synthetic_medical_necessity/unrelated_notes",
+    "expected_verified_quotes": [],
+    "expected_rejected_quotes": [
+      {
+        "source": "synthetic_intake.txt",
+        "quote": "Medical necessity was documented in the synthetic assessment."
+      }
+    ],
+    "expected_verified_count": 0
   }
 ]

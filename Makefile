@@ -4,11 +4,12 @@
 #   make install   Install package + dev deps (editable)
 #   make lint      Run ruff
 #   make test      Run unit tests (repo-level tests/ + per-slice src/<slice>/tests/)
+#   make eval      Run the offline Evidence Packer golden cases
 #   make validate  Run validate-dsfe against the sample input
 #   make pack      Run evidence-packer against the sample claim/notes
 #   make clean     Remove caches, build artifacts, and sample run output
 
-.PHONY: install lint test validate pack clean
+.PHONY: install lint test eval validate pack clean
 
 PYTHON ?= python3
 SAMPLE_DSFE := examples/preflight/dsfe_input.csv
@@ -25,6 +26,9 @@ lint:
 test:
 	$(PYTHON) -m unittest discover -s tests -v
 	$(PYTHON) -m unittest discover -s src -t src -v
+
+eval:
+	$(PYTHON) evals/run_golden.py
 
 validate:
 	validate-dsfe $(SAMPLE_DSFE) $(OUT_DIR)/validate
