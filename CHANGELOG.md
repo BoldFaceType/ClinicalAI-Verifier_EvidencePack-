@@ -25,38 +25,38 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [0.3.0] â€” 2026-06-12
+## [0.3.0] — 2026-06-12
 
 ### Added
 
 **Deploy / Install / Config**
-- `Makefile` â€” `install`, `lint`, `test`, `validate`, `pack`, `clean` targets
-- `Dockerfile` â€” single-stage `python:3.11-slim` runtime image for both CLIs
-- `docker-compose.yml` â€” one-shot `clinica` service for `validate-dsfe` / `evidence-packer` via `docker compose run`
-- `.env.example` â€” documents optional `OPENAI_API_KEY` and `CLINICAL_AI_CONFIG`
-- `config.toml` â€” optional DSF-E rule overrides (LOINC sets, score thresholds, follow-up codes/window)
-- `src/preflight_validator/config.py` â€” `config.toml` loader; gracefully no-ops if file or `tomllib` is absent
+- `Makefile` — `install`, `lint`, `test`, `validate`, `pack`, `clean` targets
+- `Dockerfile` — single-stage `python:3.11-slim` runtime image for both CLIs
+- `docker-compose.yml` — one-shot `clinica` service for `validate-dsfe` / `evidence-packer` via `docker compose run`
+- `.env.example` — documents optional `OPENAI_API_KEY` and `CLINICAL_AI_CONFIG`
+- `config.toml` — optional DSF-E rule overrides (LOINC sets, score thresholds, follow-up codes/window)
+- `src/preflight_validator/config.py` — `config.toml` loader; gracefully no-ops if file or `tomllib` is absent
 - README: new "Deployment & Configuration" section covering Makefile, Docker, compose, `.env`, and `config.toml`
 
 ### Changed
 
-- `schemas/dsfe.py`: rule constants (`APPROVED_LOINC_BY_TOOL`, `THRESHOLDS`, `FOLLOW_UP_CODES`, `FOLLOW_UP_WINDOW_DAYS`) renamed to `_DEFAULT_*` and passed through `apply_overrides()` at import time â€” purely additive, no signature changes downstream
+- `schemas/dsfe.py`: rule constants (`APPROVED_LOINC_BY_TOOL`, `THRESHOLDS`, `FOLLOW_UP_CODES`, `FOLLOW_UP_WINDOW_DAYS`) renamed to `_DEFAULT_*` and passed through `apply_overrides()` at import time — purely additive, no signature changes downstream
 - `rules/engine.py`: `FR5_FOLLOW_UP_OUTSIDE_WINDOW` now uses configurable `FOLLOW_UP_WINDOW_DAYS` instead of a hardcoded `30`
 - `.gitignore`: added `.env` and `out/`
 - `pyproject.toml`: version bumped to `0.3.0`
 
 ---
 
-## [0.2.0] â€” 2026-04-19
+## [0.2.0] — 2026-04-19
 
 ### Added
 
 **Pre-flight Validator**
-- `FR2_INVALID_SCREENING_DATE_FORMAT` â€” ERROR rule: `screening_date` must be `YYYY-MM-DD`
-- `FR2_INVALID_MEASURE_YEAR_FORMAT` â€” WARN rule: `measure_year`, when present, must be 4-digit `YYYY`
-- `FR3_LOINC_TOOL_MISMATCH` â€” ERROR rule: LOINC code present but maps to a different screening tool than declared
-- `findings.csv` output â€” flat table, one row per finding, ready for Excel or BI tools
-- `per_member.json` output â€” findings grouped by `member_id` for member-level triage
+- `FR2_INVALID_SCREENING_DATE_FORMAT` — ERROR rule: `screening_date` must be `YYYY-MM-DD`
+- `FR2_INVALID_MEASURE_YEAR_FORMAT` — WARN rule: `measure_year`, when present, must be 4-digit `YYYY`
+- `FR3_LOINC_TOOL_MISMATCH` — ERROR rule: LOINC code present but maps to a different screening tool than declared
+- `findings.csv` output — flat table, one row per finding, ready for Excel or BI tools
+- `per_member.json` output — findings grouped by `member_id` for member-level triage
 - `measure_year` optional field added to `DsfeRecord` dataclass and `DsfeRowModel` Pydantic model
 - `LOINC_TO_TOOL` reverse map derived from `APPROVED_LOINC_BY_TOOL` in `schemas/dsfe.py`
 - `MEASURE_ID` and `VALID_SOURCE_KINDS` constants in `schemas/dsfe.py`
@@ -69,42 +69,42 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `pyproject.toml`: version bumped to `0.2.0`, author updated to Jeremie Tisby
-- `pyproject.toml`: `instructor` removed from core `dependencies` (optional â€” loaded lazily at runtime only when `--use-ai` flag is set and `OPENAI_API_KEY` is present)
+- `pyproject.toml`: `instructor` removed from core `dependencies` (optional — loaded lazily at runtime only when `--use-ai` flag is set and `OPENAI_API_KEY` is present)
 - `write_reports()` return dict updated: `outputs` key now includes all 4 output file paths
 
 ### Fixed
 
-- `evidence_extractor.py`: `import instructor` and `from openai import OpenAI` moved inside `_build_instructor_client()` with `try/except ImportError` guard â€” prevents `ModuleNotFoundError` when `instructor` is not installed
+- `evidence_extractor.py`: `import instructor` and `from openai import OpenAI` moved inside `_build_instructor_client()` with `try/except ImportError` guard — prevents `ModuleNotFoundError` when `instructor` is not installed
 
 ---
 
-## [0.1.0] â€” 2026-04-01
+## [0.1.0] — 2026-04-01
 
 ### Added
 
 **Pre-flight Validator** (`validate-dsfe` CLI)
 - 17-rule DSF-E validation engine across 6 stages: File Format, Data Structure, Value Sets, Threshold Logic, Follow-up, Exclusions
 - Input format support: CSV, NDJSON, Parquet (Parquet requires optional `pyarrow` extra)
-- `findings.json` output â€” full structured findings payload with validator metadata
-- `summary.md` output â€” human-readable summary with counts by stage and severity
+- `findings.json` output — full structured findings payload with validator metadata
+- `summary.md` output — human-readable summary with counts by stage and severity
 - Guided `--wizard` mode for interactive input
 - `--no-color` flag for ANSI-free output
 - LOINC value set validation for PHQ-2 and PHQ-9 screening tools
-- Follow-up window enforcement (â‰¤ 30 days after screening date)
+- Follow-up window enforcement (≤ 30 days after screening date)
 - Exclusion candidate flagging for bipolar history and prior-year depression diagnosis
 
 **Evidence Packer** (`evidence-packer` CLI)
 - FHIR R4 `ClaimResponse` denial parsing via Pydantic models
-- Denial reason â†’ evidence strategy mapping (prior auth, medical necessity, therapy documentation)
+- Denial reason → evidence strategy mapping (prior auth, medical necessity, therapy documentation)
 - Clinical note ingestion from `.txt` and `.json` files in a directory
 - Keyword-based evidence extraction (heuristic mode, no API key required)
 - Optional AI-assisted evidence extraction via `instructor` + OpenAI (`--use-ai` flag, requires `OPENAI_API_KEY`)
-- `manifest.json` output â€” structured appeal packet with denial code, strategy, and evidence excerpts
-- `appeal_packet.pdf` output â€” formatted PDF ready for payer submission
+- `manifest.json` output — structured appeal packet with denial code, strategy, and evidence excerpts
+- `appeal_packet.pdf` output — formatted PDF ready for payer submission
 - Guided `--wizard` mode
 
 **Shared**
-- `cli_common.py` â€” shared Palette, prompt, and banner utilities
+- `cli_common.py` — shared Palette, prompt, and banner utilities
 - Vertical Slice Architecture: each module owns schema, rules, pipeline, reports, and tests end-to-end
 - 17 unit tests across both modules (`unittest discover`)
 - `pyproject.toml` with `setuptools` build backend and `ruff` linting config
