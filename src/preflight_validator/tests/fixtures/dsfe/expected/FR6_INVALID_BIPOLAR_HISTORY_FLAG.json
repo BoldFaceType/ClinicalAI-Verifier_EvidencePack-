@@ -1,0 +1,6 @@
+[
+  {
+    "rule_id": "FR6_INVALID_BIPOLAR_HISTORY_FLAG",
+    "severity": "ERROR"
+  }
+]

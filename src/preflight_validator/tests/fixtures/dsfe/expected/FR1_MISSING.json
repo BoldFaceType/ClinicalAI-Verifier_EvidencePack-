@@ -1,0 +1,38 @@
+[
+  {
+    "rule_id": "FR1_MISSING_MEMBER_ID",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_MEASURE_ID",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_SCREENING_DATE",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_SCREENING_TOOL",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_SCREENING_SCORE",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_SCREENING_LOINC",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_BIPOLAR_HISTORY",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_PRIOR_YEAR_DEPRESSION_DX",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR1_MISSING_SOURCE_KIND",
+    "severity": "ERROR"
+  }
+]

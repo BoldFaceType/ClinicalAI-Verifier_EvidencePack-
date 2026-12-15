@@ -1,0 +1,2 @@
+member_id,measure_id,screening_date,screening_tool,screening_score,screening_loinc,bipolar_history,prior_year_depression_dx,source_kind,follow_up_code,follow_up_date,measure_year
+SYN-001,DSF-E,2026-01-01,PHQ-2,2,44249-1,false,false,text,,,2026
