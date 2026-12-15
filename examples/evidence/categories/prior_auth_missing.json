@@ -1,0 +1,25 @@
+{
+  "resourceType": "ClaimResponse",
+  "id": "synthetic-prior-auth-missing",
+  "outcome": "error",
+  "disposition": "Missing approval",
+  "request": {
+    "reference": "Claim/CLM-100"
+  },
+  "item": [
+    {
+      "adjudication": [
+        {
+          "reason": {
+            "coding": [
+              {
+                "code": "aUtH-001"
+              }
+            ],
+            "text": "Missing approval"
+          }
+        }
+      ]
+    }
+  ]
+}
