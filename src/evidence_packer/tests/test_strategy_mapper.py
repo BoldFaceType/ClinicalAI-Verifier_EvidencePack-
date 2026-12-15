@@ -25,16 +25,20 @@ class StrategyMapperTests(unittest.TestCase):
         self.assertIn("authorization", strategy.required_documents)
         self.assertIn("prior auth", " ".join(strategy.search_terms).lower())
 
-    def test_catalog_and_fixture_plans(self):
+    def test_catalog_plans(self) -> None:
         root = Path(__file__).resolve().parents[3]
         catalog = (root / "docs/evidence_strategy_catalog.md").read_text(encoding="utf-8")
         headings = re.findall(r"^### `([^\x60]+)`$", catalog, re.MULTILINE)
         self.assertEqual(headings, [rule.category for rule in CATALOG])
-        for category in headings:
+        cases = {
+            "prior_auth_missing": ("aUtH-001", "Missing approval"),
+            "medical_necessity": ("NECESSITY-002", "Prior auth on file"),
+            "conservative_therapy_missing": ("OTHER", "Missing Physical Therapy records"),
+        }
+        self.assertEqual(headings, list(cases))
+        for category, (code, text) in cases.items():
             with self.subTest(category=category):
-                fixture = root / "examples/evidence/categories" / f"{category}.json"
-                model = parse_claim_response(json.loads(fixture.read_text(encoding="utf-8")))
-                plan = resolve_evidence_strategy(parse_denial_reason(model))
+                plan = resolve_evidence_strategy(DenialDecision(code, text, "error", ""))
                 self.assertEqual(plan.category, category)
                 section = catalog.split(f"### `{category}`")[1].split("\n##")[0]
                 documents, terms = section.split("Required documents:")[1].split("Search terms")
