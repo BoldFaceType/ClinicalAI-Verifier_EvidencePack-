@@ -2,7 +2,7 @@
   "resourceType": "ClaimResponse",
   "id": "synthetic-medical-necessity",
   "outcome": "error",
-  "disposition": "Prior auth on file",
+  "disposition": "Clinical documentation missing",
   "request": {
     "reference": "Claim/CLM-100"
   },
@@ -16,7 +16,7 @@
                 "code": "NECESSITY-002"
               }
             ],
-            "text": "Prior auth on file"
+            "text": "Clinical documentation missing"
           }
         }
       ]
