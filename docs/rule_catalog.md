@@ -1,63 +1,34 @@
-# DSF-E Rule Catalog
+# DSF-E rule catalog
 
-This catalog documents the v0.1 DSF-E pre-flight validator findings emitted by `preflight_validator`.
+The [engine](../src/preflight_validator/rules/engine.py) checks records in input order and runs the stages below in sequence. Codes, thresholds and the follow-up window show defaults. [Configuration](../config.toml) can override them.
 
-## Stage: File Format Validation
-
-- `FR1_MISSING_MEMBER_ID`: `member_id` is required.
-- `FR1_MISSING_MEASURE_ID`: `measure_id` is required.
-- `FR1_MISSING_SCREENING_DATE`: `screening_date` is required.
-- `FR1_MISSING_SCREENING_TOOL`: `screening_tool` is required.
-- `FR1_MISSING_SCREENING_SCORE`: `screening_score` is required.
-- `FR1_MISSING_SCREENING_LOINC`: `screening_loinc` is required.
-- `FR1_MISSING_BIPOLAR_HISTORY`: `bipolar_history` is required.
-- `FR1_MISSING_PRIOR_YEAR_DEPRESSION_DX`: `prior_year_depression_dx` is required.
-- `FR1_MISSING_SOURCE_KIND`: `source_kind` is required.
-
-## Stage: Data Structure Validation
-
-- `FR2_INVALID_MEASURE_ID`: `measure_id` must be `DSF-E`.
-- `FR2_UNSUPPORTED_SCREENING_TOOL`: `screening_tool` must be `PHQ-2` or `PHQ-9`.
-- `FR2_NON_STRUCTURED_CAPTURE`: screening data cannot be free text or note-only capture.
-- `FR2_NON_NUMERIC_SCREENING_SCORE`: `screening_score` must parse as numeric.
-- `FR2_NON_DISCRETE_SCREENING_SCORE`: `screening_score` must be a discrete numeric value.
-
-## Stage: Value Set Validation
-
-- `FR3_INVALID_LOINC`: `screening_loinc` does not match the approved DSF-E LOINC set for the selected instrument.
-
-## Stage: Threshold Logic Validation
-
-- `FR4_POSITIVE_SCREEN_MISSING_FOLLOW_UP_CODE`: a positive PHQ-2 or PHQ-9 screen is missing a qualifying follow-up code.
-
-Thresholds:
-
-- `PHQ-2 >= 3`
-- `PHQ-9 >= 10`
-
-## Stage: Follow-Up Validation
-
-- `FR5_INVALID_FOLLOW_UP_CODE`: `follow_up_code` is not in the qualifying DSF-E follow-up set.
-- `FR5_INVALID_FOLLOW_UP_DATE`: `follow_up_date` must be ISO `YYYY-MM-DD`.
-- `FR5_INVALID_SCREENING_DATE`: `screening_date` must be ISO `YYYY-MM-DD` when follow-up timing is evaluated.
-- `FR5_FOLLOW_UP_BEFORE_SCREENING`: follow-up cannot occur before the screening.
-- `FR5_FOLLOW_UP_OUTSIDE_WINDOW`: follow-up must occur within 30 days of the screening.
-
-Qualifying follow-up codes in v0.1:
-
-- `96127`
-- `G8431`
-- `G8510`
-- `99484`
-
-## Stage: Exclusion Validation
-
-- `FR6_INVALID_BIPOLAR_HISTORY_FLAG`: `bipolar_history` must be boolean-like.
-- `FR6_INVALID_PRIOR_YEAR_DEPRESSION_FLAG`: `prior_year_depression_dx` must be boolean-like.
-- `FR6_MEMBER_EXCLUDED_BIPOLAR_HISTORY`: member is excluded due to bipolar history. Severity `WARN`.
-- `FR6_MEMBER_EXCLUDED_PRIOR_DEPRESSION`: member is excluded due to prior-year depression diagnosis. Severity `WARN`.
-
-## Determinism Notes
-
-- Same input yields the same findings order because records are processed in file order and rules execute in a fixed stage order.
-- Findings are machine-readable via `findings.json` and human-readable via `summary.md`.
+| Rule ID | Stage | Severity | Trigger | Fix or review |
+| --- | --- | --- | --- | --- |
+| `FR1_MISSING_MEMBER_ID` | File format | ERROR | `member_id` is empty. | Supply the source member identifier. |
+| `FR1_MISSING_MEASURE_ID` | File format | ERROR | `measure_id` is empty. | Set the measure to `DSF-E`. |
+| `FR1_MISSING_SCREENING_DATE` | File format | ERROR | `screening_date` is empty. | Supply the screening date as `YYYY-MM-DD`. |
+| `FR1_MISSING_SCREENING_TOOL` | File format | ERROR | `screening_tool` is empty. | Identify the instrument as PHQ-2 or PHQ-9. |
+| `FR1_MISSING_SCREENING_SCORE` | File format | ERROR | `screening_score` is empty. | Supply the recorded integer score. |
+| `FR1_MISSING_SCREENING_LOINC` | File format | ERROR | `screening_loinc` is empty. | Supply the instrument’s approved LOINC. |
+| `FR1_MISSING_BIPOLAR_HISTORY` | File format | ERROR | `bipolar_history` is empty. | Record the documented history as true or false. |
+| `FR1_MISSING_PRIOR_YEAR_DEPRESSION_DX` | File format | ERROR | `prior_year_depression_dx` is empty. | Record the prior-year diagnosis flag as true or false. |
+| `FR1_MISSING_SOURCE_KIND` | File format | ERROR | `source_kind` is empty. | Identify the structured source as `structured`. |
+| `FR2_INVALID_MEASURE_ID` | Data structure | ERROR | Nonempty measure ID differs from DSF-E. | Check the measure and route only DSF-E records here. |
+| `FR2_UNSUPPORTED_SCREENING_TOOL` | Data structure | ERROR | Tool has no configured threshold. | Verify the instrument name against the configured tools. |
+| `FR2_NON_STRUCTURED_CAPTURE` | Data structure | ERROR | Nonempty source kind differs from structured (case insensitive). | Use a structured screening record. |
+| `FR2_NON_NUMERIC_SCREENING_SCORE` | Data structure | ERROR | Score cannot be parsed as a number. | Remove labels and units from the score. |
+| `FR2_NON_DISCRETE_SCREENING_SCORE` | Data structure | ERROR | Numeric score contains a decimal point. | Verify and export the original integer score. |
+| `FR2_INVALID_SCREENING_DATE_FORMAT` | Data structure | ERROR | Screening date has the wrong format. | Use `YYYY-MM-DD`. |
+| `FR2_INVALID_MEASURE_YEAR_FORMAT` | Data structure | WARN | Optional measure year is present but lacks exactly four digits. | Supply a four-digit year or omit it. |
+| `FR3_INVALID_LOINC` | Value set | ERROR | LOINC is missing or unapproved for a tool with an approved set. | Check the tool mapping (PHQ-2 → 44249-1, PHQ-9 → 44261-6). |
+| `FR3_LOINC_TOOL_MISMATCH` | Value set | ERROR | Known LOINC maps to another tool and the preceding check did not fire. | Reconcile the instrument and code with the source. |
+| `FR4_POSITIVE_SCREEN_MISSING_FOLLOW_UP_CODE` | Threshold logic | ERROR | Score meets the threshold (PHQ-2 ≥ 3, PHQ-9 ≥ 10) without a follow-up code. | Include the documented qualifying code. |
+| `FR5_INVALID_FOLLOW_UP_CODE` | Follow-up | ERROR | Supplied follow-up code is outside the approved set. | Verify against 96127, G8431, G8510 or 99484. |
+| `FR5_INVALID_FOLLOW_UP_DATE` | Follow-up | ERROR | Supplied follow-up date is malformed or impossible. | Export a valid calendar date as `YYYY-MM-DD`. |
+| `FR5_INVALID_SCREENING_DATE` | Follow-up | ERROR | Follow-up timing check cannot parse a nonempty screening date. | Correct the screening date to a valid `YYYY-MM-DD`. |
+| `FR5_FOLLOW_UP_BEFORE_SCREENING` | Follow-up | ERROR | Follow-up predates screening. | Check both dates and the linked encounter. |
+| `FR5_FOLLOW_UP_OUTSIDE_WINDOW` | Follow-up | ERROR | Follow-up occurs more than 30 days after screening. | Check for a documented encounter within the window. |
+| `FR6_INVALID_BIPOLAR_HISTORY_FLAG` | Exclusion | ERROR | Nonempty bipolar history flag is unrecognized. | Use true or false. |
+| `FR6_INVALID_PRIOR_YEAR_DEPRESSION_FLAG` | Exclusion | ERROR | Nonempty prior-year depression flag is unrecognized. | Use true or false. |
+| `FR6_MEMBER_EXCLUDED_BIPOLAR_HISTORY` | Exclusion | WARN | Bipolar history flag is true. | Review the documented exclusion. |
+| `FR6_MEMBER_EXCLUDED_PRIOR_DEPRESSION` | Exclusion | WARN | Prior-year depression diagnosis flag is true. | Review the documented exclusion. |
