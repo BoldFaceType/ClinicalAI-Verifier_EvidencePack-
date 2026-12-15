@@ -36,6 +36,9 @@ def generate_appeal_packet(
         "appeal_ready": bool(excerpts),
         "packet_pdf": str(packet_path),
     }
+    if evidence_plan.category == "unmapped":
+        manifest["warning"] = "No evidence strategy matched this denial. Manual review required."
+        manifest["appeal_ready"] = False
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     _write_simple_pdf(
         packet_path,
