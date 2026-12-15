@@ -29,11 +29,6 @@ Normalized output fields:
 
 ## Strategy Categories
 
-Check the denial code first, then denial text, ignoring case and treating hyphens
-and underscores as spaces. Within each field the first matching category below wins.
-If neither field matches, return `unmapped` with no required documents or search
-terms. The packet includes a `warning` and sets `appeal_ready` to false.
-
 ### `prior_auth_missing`
 
 Matched when denial code or denial text contains authorization-oriented terms such as:
@@ -57,7 +52,7 @@ Search terms used by the v0.1 extractor:
 
 ### `medical_necessity`
 
-Matched when denial code or text contains medical-necessity or clinical-documentation terms such as:
+Matched when denial text contains medical-necessity or clinical-documentation terms such as:
 
 - `necess`
 - `clinical`
@@ -77,7 +72,7 @@ Search terms:
 
 ### `conservative_therapy_missing`
 
-Matched when denial code or text contains `conservative therapy`, `conservative treatment`, or `physical therapy`.
+Fallback strategy for v0.1 when denial text does not match the prior categories.
 
 Required documents:
 
