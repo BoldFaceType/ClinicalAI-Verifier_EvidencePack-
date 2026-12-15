@@ -12,22 +12,42 @@ class EvidencePlan:
     search_terms: list[str]
 
 
+@dataclass(frozen=True)
+class StrategyRule:
+    category: str
+    keywords: tuple[str, ...]
+    required_documents: tuple[str, ...]
+    search_terms: tuple[str, ...]
+
+
+CATALOG = (
+    StrategyRule(
+        "prior_auth_missing",
+        ("auth",),
+        ("authorization", "denial_letter", "claim_summary"),
+        ("authorization", "approved", "prior auth", "referral"),
+    ),
+    StrategyRule(
+        "medical_necessity",
+        ("necess", "clinical"),
+        ("clinical_notes", "denial_letter", "claim_summary"),
+        ("medical necessity", "symptoms", "assessment", "plan"),
+    ),
+    StrategyRule(
+        "conservative_therapy_missing",
+        ("conservative therapy", "conservative treatment", "physical therapy"),
+        ("pt_notes", "pcp_notes", "medication_history"),
+        ("physical therapy", "conservative", "medication", "PCP"),
+    ),
+)
+
+
 def resolve_evidence_strategy(decision: DenialDecision) -> EvidencePlan:
-    text = f"{decision.denial_code} {decision.denial_text}".lower()
-    if "auth" in text or "authorization" in text or "prior auth" in text:
-        return EvidencePlan(
-            category="prior_auth_missing",
-            required_documents=["authorization", "denial_letter", "claim_summary"],
-            search_terms=["authorization", "approved", "prior auth", "referral"],
-        )
-    if "necess" in text or "clinical" in text:
-        return EvidencePlan(
-            category="medical_necessity",
-            required_documents=["clinical_notes", "denial_letter", "claim_summary"],
-            search_terms=["medical necessity", "symptoms", "assessment", "plan"],
-        )
-    return EvidencePlan(
-        category="conservative_therapy_missing",
-        required_documents=["pt_notes", "pcp_notes", "medication_history"],
-        search_terms=["physical therapy", "conservative", "medication", "PCP"],
-    )
+    for field in (decision.denial_code, decision.denial_text):
+        text = field.casefold().replace("-", " ").replace("_", " ")
+        for rule in CATALOG:
+            if any(keyword in text for keyword in rule.keywords):
+                return EvidencePlan(
+                    rule.category, list(rule.required_documents), list(rule.search_terms)
+                )
+    return EvidencePlan("unmapped", [], [])
