@@ -1,0 +1,10 @@
+[
+  {
+    "rule_id": "FR2_UNSUPPORTED_SCREENING_TOOL",
+    "severity": "ERROR"
+  },
+  {
+    "rule_id": "FR3_LOINC_TOOL_MISMATCH",
+    "severity": "ERROR"
+  }
+]

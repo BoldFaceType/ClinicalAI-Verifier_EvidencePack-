@@ -1,0 +1,6 @@
+[
+  {
+    "rule_id": "FR3_INVALID_LOINC",
+    "severity": "ERROR"
+  }
+]
