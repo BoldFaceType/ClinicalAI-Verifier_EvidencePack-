@@ -1,0 +1,25 @@
+{
+  "resourceType": "ClaimResponse",
+  "id": "synthetic-conservative-therapy-missing",
+  "outcome": "error",
+  "disposition": "Missing Physical Therapy records",
+  "request": {
+    "reference": "Claim/CLM-100"
+  },
+  "item": [
+    {
+      "adjudication": [
+        {
+          "reason": {
+            "coding": [
+              {
+                "code": "OTHER"
+              }
+            ],
+            "text": "Missing Physical Therapy records"
+          }
+        }
+      ]
+    }
+  ]
+}

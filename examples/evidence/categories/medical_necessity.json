@@ -1,0 +1,25 @@
+{
+  "resourceType": "ClaimResponse",
+  "id": "synthetic-medical-necessity",
+  "outcome": "error",
+  "disposition": "Clinical documentation missing",
+  "request": {
+    "reference": "Claim/CLM-100"
+  },
+  "item": [
+    {
+      "adjudication": [
+        {
+          "reason": {
+            "coding": [
+              {
+                "code": "NECESSITY-002"
+              }
+            ],
+            "text": "Clinical documentation missing"
+          }
+        }
+      ]
+    }
+  ]
+}
