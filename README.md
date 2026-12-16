@@ -1,7 +1,7 @@
 # ClinicalAI-Verifier — Evidence Pack
 
 > **DSF-E Pre-flight Validator + Denial Evidence Packer**
-> Clinical AI Engineering · v0.3.0 · Python 3.11+
+> Clinical AI Engineering · v1.0.0 · Python 3.11+
 
 [![CI](https://github.com/BoldFaceType/ClinicalAI-Verifier_EvidencePack-/actions/workflows/ci.yml/badge.svg)](https://github.com/BoldFaceType/ClinicalAI-Verifier_EvidencePack-/actions/workflows/ci.yml)
 
@@ -235,13 +235,23 @@ evidence-packer --wizard
 
 ### Denial → evidence strategy mapping
 
-| Denial keywords | Strategy | Required documents |
-|-----------------|----------|--------------------|
-| `auth`, `authorization`, `prior auth` | `prior_auth_missing` | auth request, clinical notes, treatment history |
-| `necess`, `clinical` | `medical_necessity` | clinical notes, treatment guidelines, outcome measures |
-| _(default)_ | `therapy_documentation` | therapy notes, progress reports, discharge summary |
+The denial code is checked first, then the denial text (case-insensitive; hyphens and underscores read as spaces). The first matching category wins. Full contract: [docs/evidence_strategy_catalog.md](docs/evidence_strategy_catalog.md).
+
+| Matches | Strategy | Required documents |
+|---------|----------|--------------------|
+| `auth` | `prior_auth_missing` | authorization, denial letter, claim summary |
+| `necess`, `clinical` | `medical_necessity` | clinical notes, denial letter, claim summary |
+| `conservative therapy`, `conservative treatment`, `physical therapy` | `conservative_therapy_missing` | PT notes, PCP notes, medication history |
+| _(no match)_ | `unmapped` | none; packet carries a warning and `appeal_ready: false` |
 
 ---
+
+## What v1.0 proves
+
+- **HEDIS data quality before submission:** every DSF-E rule has a locked synthetic fixture, so a rule change that alters findings fails CI.
+- **Denial appeals that fail closed:** unknown denials are flagged `unmapped`, never guessed into a strategy.
+- **Evidence you can audit:** golden cases check which quotes are accepted and which are rejected, offline, with no API keys.
+- **Deterministic gates:** lint, 3-version test matrix, CLI smoke, golden evals, package build and slice-boundary checks run on every PR.
 
 ## Deferred after v1.0
 
@@ -299,19 +309,24 @@ validate-dsfe smoke_test.csv out/smoke
 
 ### CI pipeline (GitHub Actions)
 
-Three jobs run on every push to `main`:
+Required on every PR to `main`:
 
 | Job | What it does |
 |-----|-------------|
-| **Lint** | `ruff check` — E, F, I rules |
-| **Test** | `unittest discover` on Python 3.11 and 3.12 |
-| **CLI smoke test** | Installs package, writes minimal DSF-E CSV, runs `validate-dsfe`, asserts all 4 output artefacts exist |
+| **Lint** | `ruff check src tests` |
+| **Test Python 3.11 / 3.12 / 3.13** | `unittest discover` on `tests/` and `src/` |
+| **eval** | `make eval`: 3 offline Evidence Packer golden cases |
+| **CLI Smoke Tests** | Runs both CLIs on sample input and checks every output file |
+| **Package Build** | Builds the wheel and sdist |
+| **CCI-HB verification** | Link graph, context resolution, slice-boundary gate |
 
 ---
 
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
+
+**v1.0.0** — Golden evals in CI, locked fixtures for every DSF-E rule, code-first denial mapping with an `unmapped` fail-closed path, one rule catalog.
 
 **v0.3.0** — Makefile, Dockerfile, docker-compose, `.env.example`, and `config.toml` rule-override layer for deployment and configuration.
 

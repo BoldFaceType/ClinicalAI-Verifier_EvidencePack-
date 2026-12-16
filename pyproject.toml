@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clinica-ai-engineering"
-version = "0.3.0"
+version = "1.0.0"
 description = "Clinical AI data tools: DSF-E pre-flight validator and denial evidence packer."
 readme = "README.md"
 requires-python = ">=3.11"
