@@ -1,0 +1,20 @@
+{
+  "resourceType": "ClaimResponse",
+  "id": "synthetic-medical-necessity-001",
+  "outcome": "error",
+  "disposition": "Medical necessity documentation missing.",
+  "item": [
+    {
+      "adjudication": [
+        {
+          "reason": {
+            "coding": [
+              {"code": "MED-001", "display": "Medical necessity"}
+            ],
+            "text": "Medical necessity"
+          }
+        }
+      ]
+    }
+  ]
+}
