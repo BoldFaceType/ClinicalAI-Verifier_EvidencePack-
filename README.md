@@ -16,35 +16,70 @@ A portfolio-grade toolkit for two adjacent clinical data problems:
 
 ```
 src/
-├── AGENTS.md                            # CCI-HB: src-level invariants (cross-slice = contracts only)
-├── shared_core/                         # First-class shared slice (read-only for feature slices)
-│   ├── cli_common.py                    # Shared Palette, prompt, banner utilities
-│   └── testing.py                       # Shared test temp-dir helpers
+├── evidence_packer/
+│   ├── __init__.py
+│   ├── ai/
+│   │   ├── __init__.py
+│   │   ├── azure_search.py
+│   │   ├── contracts.py
+│   │   ├── prompts.py
+│   │   └── verifier.py
+│   ├── cli.py
+│   ├── fetcher/
+│   │   ├── __init__.py
+│   │   └── clinical_fetcher.py
+│   ├── handler/
+│   │   ├── __init__.py
+│   │   ├── denial_handler.py
+│   │   └── parser.py
+│   ├── llm/
+│   │   ├── __init__.py
+│   │   └── evidence_extractor.py
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── fhir_models.py
+│   ├── output/
+│   │   ├── __init__.py
+│   │   └── packet_generator.py
+│   ├── pipeline.py
+│   ├── strategy/
+│   │   ├── __init__.py
+│   │   └── evidence_mapper.py
+│   └── tests/
+│       ├── __init__.py
+│       ├── test_ai_verifier.py
+│       ├── test_denial_parser.py
+│       ├── test_evidence_extractor.py
+│       ├── test_evidence_packer.py
+│       ├── test_packet_generator.py
+│       └── test_strategy_mapper.py
 ├── preflight_validator/
-│   ├── cli.py                           # validate-dsfe CLI entrypoint
-│   ├── pipeline.py                      # run_validation() orchestrator
-│   ├── schemas/
-│   │   └── dsfe.py                      # DsfeRecord dataclass + constants
+│   ├── __init__.py
+│   ├── cli.py
+│   ├── config.py
+│   ├── pipeline.py
+│   ├── reports/
+│   │   ├── __init__.py
+│   │   └── writer.py
 │   ├── rules/
-│   │   └── engine.py                    # 20-rule validation engine (6 stages)
-│   └── reports/
-│       └── writer.py                    # findings.json / .csv / per_member.json / summary.md
-└── evidence_packer/
-    ├── cli.py                           # evidence-packer CLI entrypoint
-    ├── pipeline.py                      # run_packaging() orchestrator
-    ├── fetcher/clinical_fetcher.py      # Load .txt / .json clinical notes from directory
-    ├── handler/
-    │   ├── denial_handler.py            # Detect denial from ClaimResponse outcome
-    │   └── parser.py                    # Extract DenialDecision from FHIR model
-    ├── llm/evidence_extractor.py        # Keyword + optional AI evidence extraction
-    ├── models/fhir_models.py            # FHIR ClaimResponse dataclasses + Pydantic models
-    ├── output/packet_generator.py       # Generate JSON manifest + PDF appeal packet
-    └── strategy/evidence_mapper.py      # Map denial reason → EvidencePlan
+│   │   ├── __init__.py
+│   │   └── engine.py
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   └── dsfe.py
+│   └── tests/
+│       ├── __init__.py
+│       ├── test_preflight_validator.py
+│       └── test_rule_fixtures.py
+└── shared_core/
+    ├── __init__.py
+    ├── cli_common.py
+    └── testing.py
 ```
 
 Both tools follow **Vertical Slice Architecture**: each module owns its schema, rules, pipeline, reports, and tests end-to-end.
 
-The tree follows the CCI-HB-VSA layout (v1.2.0): each slice under `src/` carries its own `AGENTS.md` and `tests/`, shared code lives in `src/shared_core/`, and `AGENTS.md` files cascade root → `src/` → slice. See [`docs/cci-hb/`](docs/cci-hb/CONTEXT-RESOLUTION.md) for the rules and [Agent worktrees](#agent-worktrees-cci-hb) below for the tooling.
+The tree follows the CCI-HB-VSA layout (v1.2.0): each application slice carries its own `AGENTS.md` and `tests/`, shared code lives in `src/shared_core/`, and `AGENTS.md` files cascade root → `src/` → slice. See [`docs/cci-hb/`](docs/cci-hb/CONTEXT-RESOLUTION.md) for the rules and [Agent worktrees](#agent-worktrees-cci-hb) below for the tooling.
 
 ---
 
@@ -142,7 +177,7 @@ Requires Python 3.11+ (stdlib `tomllib`). If `config.toml` is absent or unreadab
 
 ## Pre-flight Validator
 
-Validates DSF-E screening input files (CSV, NDJSON, or Parquet) against 20 HEDIS-aligned rules across 6 stages.
+Validates DSF-E screening input files (CSV, NDJSON, or Parquet) in six stages. The [DSF-E rule catalog](docs/rule_catalog.md) lists each finding ID, severity, trigger, and fix.
 
 ### Quick start
 
@@ -165,58 +200,6 @@ validate-dsfe input/dsfe_screening.csv out/preflight --no-color
 | `findings.csv` | Flat table — one row per finding, ready for Excel or BI tools |
 | `per_member.json` | Findings grouped by `member_id` for member-level triage |
 | `summary.md` | Human-readable summary with counts by stage and severity |
-
-### Rule catalog — 20 rules across 6 stages
-
-**Stage 1 · File Format**
-
-| Rule ID | Severity | Description |
-|---------|----------|-------------|
-| `FR1_MISSING_<FIELD>` | ERROR | Required field absent or empty |
-
-**Stage 2 · Data Structure**
-
-| Rule ID | Severity | Description |
-|---------|----------|-------------|
-| `FR2_INVALID_MEASURE_ID` | ERROR | `measure_id` must be `"DSF-E"` |
-| `FR2_UNSUPPORTED_SCREENING_TOOL` | ERROR | Tool not in `{PHQ-2, PHQ-9}` |
-| `FR2_NON_STRUCTURED_CAPTURE` | ERROR | `source_kind` must be `"structured"` |
-| `FR2_NON_NUMERIC_SCREENING_SCORE` | ERROR | Score is not numeric |
-| `FR2_NON_DISCRETE_SCREENING_SCORE` | ERROR | Score contains decimal point |
-| `FR2_INVALID_SCREENING_DATE_FORMAT` | ERROR | `screening_date` not `YYYY-MM-DD` |
-| `FR2_INVALID_MEASURE_YEAR_FORMAT` | WARN | `measure_year` present but not 4-digit `YYYY` |
-
-**Stage 3 · Value Sets**
-
-| Rule ID | Severity | Description |
-|---------|----------|-------------|
-| `FR3_INVALID_LOINC` | ERROR | LOINC not in approved set for tool |
-| `FR3_LOINC_TOOL_MISMATCH` | ERROR | LOINC code maps to a different screening tool |
-
-**Stage 4 · Threshold Logic**
-
-| Rule ID | Severity | Description |
-|---------|----------|-------------|
-| `FR4_POSITIVE_SCREEN_MISSING_FOLLOW_UP_CODE` | ERROR | Score ≥ threshold but no follow-up code present |
-
-**Stage 5 · Follow-up**
-
-| Rule ID | Severity | Description |
-|---------|----------|-------------|
-| `FR5_INVALID_FOLLOW_UP_CODE` | ERROR | Code not in approved CPT/HCPCS set |
-| `FR5_INVALID_FOLLOW_UP_DATE` | ERROR | `follow_up_date` not `YYYY-MM-DD` |
-| `FR5_INVALID_SCREENING_DATE` | ERROR | `screening_date` not parseable when follow-up present |
-| `FR5_FOLLOW_UP_BEFORE_SCREENING` | ERROR | Follow-up date precedes screening date |
-| `FR5_FOLLOW_UP_OUTSIDE_WINDOW` | ERROR | Follow-up > follow-up window after screening (default 30 days, configurable via `config.toml`) |
-
-**Stage 6 · Exclusions**
-
-| Rule ID | Severity | Description |
-|---------|----------|-------------|
-| `FR6_INVALID_BIPOLAR_HISTORY_FLAG` | ERROR | `bipolar_history` not boolean-like |
-| `FR6_INVALID_PRIOR_YEAR_DEPRESSION_FLAG` | ERROR | `prior_year_depression_dx` not boolean-like |
-| `FR6_MEMBER_EXCLUDED_BIPOLAR_HISTORY` | WARN | Member has bipolar history — exclusion candidate |
-| `FR6_MEMBER_EXCLUDED_PRIOR_DEPRESSION` | WARN | Member has prior-year depression dx — exclusion candidate |
 
 ### DSF-E input schema
 
@@ -259,6 +242,12 @@ evidence-packer --wizard
 | _(default)_ | `therapy_documentation` | therapy notes, progress reports, discharge summary |
 
 ---
+
+## Deferred after v1.0
+
+- Extend validation to measures beyond DSF-E.
+- Retrieve notes from FHIR `DocumentReference` or `ClinicalImpression` resources.
+- Offer ZIP export for appeal packets.
 
 ## Agent worktrees (CCI-HB)
 
