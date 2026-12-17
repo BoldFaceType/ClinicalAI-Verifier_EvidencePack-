@@ -97,6 +97,24 @@ class ContextResolverTests(RepoFixture):
             )
         self.assertEqual(exc.exception.code, cr.EXIT_BOUNDARY)
 
+    def test_missing_directory_target_does_not_widen_authority(self) -> None:
+        # v1.2.1: a deleted or not-yet-created slice must not hand authority to src/.
+        self.assertEqual(cr.resolve(self.root, Path("src/deleted-slice"))["authority_root"], "src/deleted-slice")
+        with self.assertRaises(SystemExit) as exc:
+            cr.validate_mutation_boundary(
+                self.root,
+                Path("src/deleted-slice"),
+                [Path("src/slice-b/AGENTS.md")],
+            )
+        self.assertEqual(exc.exception.code, cr.EXIT_BOUNDARY)
+
+    def test_missing_directory_target_allows_its_own_paths(self) -> None:
+        cr.validate_mutation_boundary(
+            self.root,
+            Path("src/deleted-slice"),
+            [Path("src/deleted-slice/core.py")],
+        )
+
     def test_shared_core_mutation_blocked_from_feature_slice(self) -> None:
         with self.assertRaises(SystemExit) as exc:
             cr.validate_mutation_boundary(

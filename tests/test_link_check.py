@@ -164,5 +164,35 @@ class PlanClosure(LinkFixture):
         self.assertEqual(self.kinds(files=[self.root / "src/slice-a/x.md"], follow=True), [])
 
 
+
+class ReferenceLinks(LinkFixture):
+    """v1.2.1: reference-style links are validated through their definitions."""
+
+    def test_reference_definition_missing_target(self) -> None:
+        self.link("src/slice-a/plan.md", "See [ctx][sib].\n\n[sib]: ./missing.md\n")
+        self.assertEqual(self.kinds(), ["missing"])
+
+    def test_reference_definition_sibling_boundary(self) -> None:
+        self.link("src/slice-a/plan.md", "See [ctx][sib].\n\n[sib]: ../slice-b/AGENTS.md\n")
+        self.assertEqual(self.kinds(), ["boundary"])
+
+    def test_reference_definition_valid_and_titled(self) -> None:
+        self.link("src/slice-a/plan.md", '[s][core]\n\n[core]: ../shared_core/README.md "Shared"\n')
+        self.assertEqual(self.kinds(), [])
+
+    def test_reference_definition_in_plan_closure(self) -> None:
+        self.link("src/slice-a/plan.md", "[n][next]\n\n[next]: ./spec.md\n")
+        self.link("src/slice-a/spec.md", "[x](./gone.md)\n")
+        files = [self.root / "src/slice-a/plan.md"]
+        self.assertEqual(self.kinds(files=files, follow=True), ["missing"])
+
+    def test_footnotes_fences_and_urls_ignored(self) -> None:
+        self.link(
+            "src/slice-a/plan.md",
+            "Text[^1]\n\n[^1]: not a link\n\n```\n[x]: ./nope.md\n```\n\n[web]: https://example.invalid/x\n",
+        )
+        self.assertEqual(self.kinds(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

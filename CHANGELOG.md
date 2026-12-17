@@ -9,6 +9,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- CCI-HB tooling 1.2.1: a missing slice target no longer widens boundary authority to its parent, and reference-style Markdown links are now link-checked. See `docs/cci-hb/CHANGELOG.md`.
+
 ---
 
 ## [1.0.0] — 2026-12-16
