@@ -49,6 +49,9 @@ SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:|^//")
 FENCE_RE = re.compile(r"^\s{0,3}(```+|~~~+)")
 HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
+# Reference-style link definition: `[label]: target "title"` (not footnotes `[^1]:`).
+# An angle-bracketed destination may contain spaces: `[s]: <my spec.md> "Spec"`.
+REF_DEF_RE = re.compile(r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(?:<([^>\n]+)>|([^\s<>]+))(?:\s+.*)?$")
 
 
 def _fail(message: str, code: int = EXIT_CONTEXT) -> "NoReturn":
@@ -76,8 +79,14 @@ def iter_links(text: str):
     for no, line, in_fence in _visible_lines(text):
         if in_fence:
             continue
-        for m in LINK_RE.finditer(INLINE_CODE_RE.sub("", line)):
+        visible = INLINE_CODE_RE.sub("", line)
+        for m in LINK_RE.finditer(visible):
             yield no, m.group(1)
+        # Reference-style links ([text][label]) resolve through their definition,
+        # so validating every definition covers them (v1.2.1).
+        ref = REF_DEF_RE.match(visible)
+        if ref:
+            yield no, ref.group(1) or ref.group(2)
 
 
 def slugify(heading: str) -> str:

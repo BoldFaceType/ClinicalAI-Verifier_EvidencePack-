@@ -85,7 +85,9 @@ def instruction_chain(repo_root: Path, target: Path) -> list[Path]:
     target = _resolve_target(repo_root, target)
     _repo_relative(repo_root, target)
 
-    directory = target if target.is_dir() else target.parent
+    # A target that does not exist is its own authority root: absence must never
+    # widen authority to the parent (v1.2.1).
+    directory = target if (target.is_dir() or not target.exists()) else target.parent
     rel = directory.relative_to(repo_root)
 
     dirs = [repo_root]
@@ -129,7 +131,7 @@ def resolve(repo_root: Path, target: Path) -> dict:
                 }
             )
 
-    target_dir = target if target.is_dir() else target.parent
+    target_dir = target if (target.is_dir() or not target.exists()) else target.parent
     authority_root = str(target_dir.relative_to(repo_root)) or "."
 
     return {
