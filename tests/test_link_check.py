@@ -186,6 +186,13 @@ class ReferenceLinks(LinkFixture):
         files = [self.root / "src/slice-a/plan.md"]
         self.assertEqual(self.kinds(files=files, follow=True), ["missing"])
 
+    def test_angle_bracket_destination_with_spaces(self) -> None:
+        write(self.root, "src/slice-a/my spec.md", "# Spec\n")
+        self.link("src/slice-a/plan.md", '[s][spec]\n\n[spec]: <my spec.md> "Specification"\n')
+        self.assertEqual(self.kinds(), [])
+        self.link("src/slice-a/plan.md", "[s][spec]\n\n[spec]: <no such spec.md>\n")
+        self.assertEqual(self.kinds(), ["missing"])
+
     def test_footnotes_fences_and_urls_ignored(self) -> None:
         self.link(
             "src/slice-a/plan.md",
