@@ -1,7 +1,6 @@
 import hashlib
 import re
 import unittest
-from pathlib import Path
 
 from evidence_packer.output.packet_generator import _LINES_PER_PAGE, _write_simple_pdf
 from shared_core.testing import cleanup_temp_dir, make_temp_dir
