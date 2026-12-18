@@ -1,6 +1,7 @@
 """Pre-flight validator package for DSF-E audit and CI gating."""
 
-from importlib.metadata import PackageNotFoundError, version as _dist_version
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _dist_version
 
 DIST_NAME = "clinica-ai-engineering"
 # Source-checkout fallback. Keep equal to [project].version in pyproject.toml;
