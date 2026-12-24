@@ -87,7 +87,7 @@ class DocumentReferenceTests(unittest.TestCase):
         self.write("id.json", INLINE, id=None)
         self.write("content.json", content="PRIVATE")
         self.write("shape.json", None)
-        for i, data in enumerate(["PRIVATE!", "/w==", "IA==", None, ["PRIVATE"]]):
+        for i, data in enumerate(["PRIVATE!", "/w==", "IA==", "YWJj=", "YWI==", None, ["PRIVATE"]]):
             self.write(f"{i}.json", {**INLINE, "data": data})
         with self.assertRaisesRegex(ValueError, "No usable clinical notes") as caught:
             load_clinical_notes(self.notes)
