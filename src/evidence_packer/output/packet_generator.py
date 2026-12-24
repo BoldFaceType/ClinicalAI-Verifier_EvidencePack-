@@ -21,6 +21,7 @@ def generate_appeal_packet(
     extraction: dict[str, object] | None = None,
     ai_audit: dict[str, object] | None = None,
     denial_reasons: list[DenialReason] | None = None,
+    skipped_notes: list[dict[str, str]] | None = None,
 ) -> dict[str, object]:
     output_dir.mkdir(parents=True, exist_ok=True)
     packet_path = output_dir / "appeal_packet.pdf"
@@ -42,6 +43,7 @@ def generate_appeal_packet(
         "evidence_excerpts": [excerpt.__dict__ for excerpt in excerpts],
         "ai_audit": ai_audit,
         "extraction": extraction,
+        "skipped_notes": skipped_notes or [],
         "appeal_ready": bool(excerpts),
         "packet_pdf": str(packet_path),
     }

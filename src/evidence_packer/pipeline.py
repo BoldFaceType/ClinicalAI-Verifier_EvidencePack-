@@ -73,7 +73,8 @@ def run_packaging(
 
     denial = parse_denial_reason(model)
     evidence_plan = resolve_evidence_strategy(denial)
-    notes = load_clinical_notes(notes_dir)
+    skipped_notes: list[dict[str, str]] = []
+    notes = load_clinical_notes(notes_dir, skipped_notes=skipped_notes)
     excerpts, ai_audit, reason = extract_with_status(
         notes,
         evidence_plan,
@@ -119,6 +120,7 @@ def run_packaging(
         excerpts=excerpts,
         ai_audit=ai_audit_payload,
         extraction=execution,
+        skipped_notes=skipped_notes,
     )
 
     summary: PackagingSummary = {
