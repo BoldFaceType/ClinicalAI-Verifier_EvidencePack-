@@ -5,9 +5,9 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from preflight_validator import validator_version
 from preflight_validator.rules.engine import RuleResult
 
-_VALIDATOR_VERSION = "0.2.0"
 _RULESET_VERSION = "dsfe-v0.2"
 
 _FINDINGS_CSV_FIELDS = [
@@ -31,7 +31,7 @@ def write_reports(
     per_member_path = output_dir / "per_member.json"
 
     findings_payload = {
-        "validator_version": _VALIDATOR_VERSION,
+        "validator_version": validator_version(),
         "ruleset_version": _RULESET_VERSION,
         "input_file": str(input_file),
         "input_format": input_format,
@@ -67,7 +67,7 @@ def write_reports(
         encoding="utf-8",
     )
     return {
-        "validator_version": _VALIDATOR_VERSION,
+        "validator_version": validator_version(),
         "ruleset_version": _RULESET_VERSION,
         "input_file": str(input_file),
         "input_format": input_format,

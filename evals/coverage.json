@@ -1,0 +1,71 @@
+{
+  "categories": {
+    "conservative_therapy_missing": 75,
+    "medical_necessity": 75,
+    "prior_auth_missing": 75,
+    "unmapped": 75
+  },
+  "generator_version": "1.0",
+  "limitations": [
+    "Synthetic templates are correlated and cannot establish clinical efficacy.",
+    "First reason controls routing. Contradictions require abstention.",
+    "Parquet tags designate optional replays."
+  ],
+  "parents": 500,
+  "rules": {
+    "FR1_MISSING_BIPOLAR_HISTORY": 6,
+    "FR1_MISSING_MEASURE_ID": 6,
+    "FR1_MISSING_MEMBER_ID": 6,
+    "FR1_MISSING_PRIOR_YEAR_DEPRESSION_DX": 6,
+    "FR1_MISSING_SCREENING_DATE": 6,
+    "FR1_MISSING_SCREENING_LOINC": 6,
+    "FR1_MISSING_SCREENING_SCORE": 6,
+    "FR1_MISSING_SCREENING_TOOL": 6,
+    "FR1_MISSING_SOURCE_KIND": 6,
+    "FR2_INVALID_MEASURE_ID": 6,
+    "FR2_INVALID_MEASURE_YEAR_FORMAT": 6,
+    "FR2_INVALID_SCREENING_DATE_FORMAT": 6,
+    "FR2_NON_DISCRETE_SCREENING_SCORE": 6,
+    "FR2_NON_NUMERIC_SCREENING_SCORE": 6,
+    "FR2_NON_STRUCTURED_CAPTURE": 6,
+    "FR2_UNSUPPORTED_SCREENING_TOOL": 12,
+    "FR3_INVALID_LOINC": 12,
+    "FR3_LOINC_TOOL_MISMATCH": 6,
+    "FR4_POSITIVE_SCREEN_MISSING_FOLLOW_UP_CODE": 6,
+    "FR5_FOLLOW_UP_BEFORE_SCREENING": 6,
+    "FR5_FOLLOW_UP_OUTSIDE_WINDOW": 6,
+    "FR5_INVALID_FOLLOW_UP_CODE": 6,
+    "FR5_INVALID_FOLLOW_UP_DATE": 6,
+    "FR5_INVALID_SCREENING_DATE": 6,
+    "FR6_INVALID_BIPOLAR_HISTORY_FLAG": 6,
+    "FR6_INVALID_PRIOR_YEAR_DEPRESSION_FLAG": 6,
+    "FR6_MEMBER_EXCLUDED_BIPOLAR_HISTORY": 6,
+    "FR6_MEMBER_EXCLUDED_PRIOR_DEPRESSION": 6
+  },
+  "seed": 175,
+  "slices": {
+    "evidence_packer": 300,
+    "preflight_validator": 200
+  },
+  "synthetic": true,
+  "tags": {
+    "boundary_date": 32,
+    "conservative_therapy_missing": 75,
+    "contradiction": 44,
+    "csv": 100,
+    "impossible_date": 12,
+    "long_excerpt": 40,
+    "medical_necessity": 75,
+    "multi_reason": 40,
+    "ndjson": 100,
+    "near_miss": 44,
+    "negation": 44,
+    "paraphrase": 44,
+    "parquet": 28,
+    "positive": 44,
+    "prior_auth_missing": 75,
+    "typed_zero_false": 79,
+    "unmapped": 75
+  },
+  "twins": 300
+}

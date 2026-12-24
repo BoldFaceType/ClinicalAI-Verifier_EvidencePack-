@@ -45,5 +45,18 @@
       }
     ],
     "expected_verified_count": 0
+  },
+  {
+    "case_id": "no_authorization_synthetic_004",
+    "claim_response": "examples/evidence_ai/claimresponse_denied.json",
+    "notes_dir": "evals/fixtures/synthetic_authorization/unrelated_notes",
+    "expected_verified_quotes": [],
+    "expected_rejected_quotes": [
+      {
+        "source": "synthetic_intake.txt",
+        "quote": "Prior auth was approved on 2025-08-10."
+      }
+    ],
+    "expected_verified_count": 0
   }
 ]

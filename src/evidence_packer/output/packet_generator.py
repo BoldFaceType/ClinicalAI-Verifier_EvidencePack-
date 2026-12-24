@@ -73,22 +73,44 @@ def _format_ai_audit_lines(ai_audit: dict[str, object] | None) -> list[str]:
     ]
 
 
+# Preserve the existing US Letter layout: first baseline at y=760pt,
+# 14pt leading, and 50 lines per page (last baseline at y=74pt).
+_LINES_PER_PAGE = 50
+
+
 def _write_simple_pdf(path: Path, *, title: str, lines: list[str]) -> None:
     text_lines = [title, "", *lines]
-    content = (
-        "BT /F1 12 Tf 72 760 Td 14 TL "
-        + " ".join(f"({_escape_pdf_text(line)}) Tj T*" for line in text_lines)
-        + " ET"
-    )
-    content_bytes = content.encode("latin-1", errors="replace")
+    pages = [
+        text_lines[i : i + _LINES_PER_PAGE] for i in range(0, len(text_lines), _LINES_PER_PAGE)
+    ]
+    font_obj = 3 + 2 * len(pages)
+    page_objs: list[bytes] = []
+    for index, page_lines in enumerate(pages):
+        page_num = 3 + 2 * index
+        content = (
+            "BT /F1 12 Tf 72 760 Td 14 TL "
+            + " ".join(f"({_escape_pdf_text(line)}) Tj T*" for line in page_lines)
+            + " ET"
+        )
+        content_bytes = content.encode("latin-1", errors="replace")
+        page_objs.append(
+            f"{page_num} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Contents {page_num + 1} 0 R /Resources << /Font << /F1 {font_obj} 0 R >> >> >> "
+            "endobj\n".encode("ascii")
+        )
+        page_objs.append(
+            f"{page_num + 1} 0 obj << /Length {len(content_bytes)} >> stream\n".encode("ascii")
+            + content_bytes
+            + b"\nendstream endobj\n"
+        )
+    kids = " ".join(f"{3 + 2 * index} 0 R" for index in range(len(pages)))
     objects = [
         b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
-        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n",
-        f"4 0 obj << /Length {len(content_bytes)} >> stream\n".encode("ascii")
-        + content_bytes
-        + b"\nendstream endobj\n",
-        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+        f"2 0 obj << /Type /Pages /Kids [{kids}] /Count {len(pages)} >> endobj\n".encode("ascii"),
+        *page_objs,
+        f"{font_obj} 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n".encode(
+            "ascii"
+        ),
     ]
     header = b"%PDF-1.4\n"
     output = bytearray(header)
