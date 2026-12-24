@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from hashlib import sha256
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
@@ -23,6 +24,55 @@ class MixedAIClient:
 
 
 class EvidencePackerTests(unittest.TestCase):
+    def test_note_integrity(self):
+        root = make_temp_dir("note_integrity")
+        self.addCleanup(cleanup_temp_dir, root)
+        notes = root / "notes"
+        notes.mkdir()
+        claim = root / "claim.json"
+        reason = {"coding": [{"code": "AUTH"}], "text": "Missing authorization"}
+        claim.write_text(
+            json.dumps(
+                {
+                    "resourceType": "ClaimResponse",
+                    "outcome": "error",
+                    "item": [{"adjudication": [{"reason": reason}]}],
+                }
+            )
+        )
+        text = "Prior authorization was approved"
+
+        class ExactQuoteClient:
+            def create(self, *args, **kwargs):
+                return EvidenceExtractionResponse(excerpts=[text])
+
+        day = "2025-01-01"
+        dates = dict(note_date=day, window_start=day, window_end=day)
+        date_error = "rejected_date_out_of_window"
+        cases = [
+            ({"sha256": False}, "rejected_hash_mismatch"),
+            ({"sha256": ""}, "rejected_hash_mismatch"),
+            ({**dates, "note_date": 0}, date_error),
+            ({**dates, "window_start": []}, date_error),
+            ({**dates, "window_end": ""}, date_error),
+            ({"note_date": "invalid"}, date_error),
+            ({**dates, "sha256": sha256(text.encode()).hexdigest()}, None),
+            ({**dates, "note_date": None, "sha256": None}, None),
+        ]
+        for metadata, error in cases:
+            (notes / "note.json").write_text(json.dumps({"text": text, **metadata}))
+            for ai in (False, True):
+                with self.subTest(metadata=metadata, ai=ai):
+                    out = root / "out"
+                    run_packaging(claim, notes, out, use_ai=ai, ai_client=ExactQuoteClient())
+                    packet = json.loads((out / "packet.json").read_text())
+                    excerpts = packet["evidence_excerpts"]
+                    self.assertEqual(packet["appeal_ready"], error is None, excerpts)
+                    self.assertEqual(len(excerpts), int(error is None))
+                    if ai and error:
+                        rejected = packet["ai_audit"]["rejected"]
+                        self.assertEqual(rejected[0]["verification_status"], error)
+
     def test_run_packaging_creates_appeal_packet_for_denial(self) -> None:
         temp_path = make_temp_dir("evidence_denial")
         try:

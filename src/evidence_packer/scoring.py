@@ -111,7 +111,7 @@ def score_candidate(
         return ScoringOutcome(tuple(gates), "rejected_quote_not_found")
 
     digest_matches = None
-    if metadata.sha256:
+    if metadata.sha256 is not None:
         digest_matches = (
             isinstance(metadata.sha256, str)
             and sha256(note_text.encode()).hexdigest() == metadata.sha256.lower()
@@ -120,14 +120,15 @@ def score_candidate(
         return ScoringOutcome(tuple(gates), "rejected_hash_mismatch")
 
     in_window = None
-    if metadata.note_date and metadata.window_start and metadata.window_end:
-        try:
-            start = date.fromisoformat(metadata.window_start)
-            end = date.fromisoformat(metadata.window_end)
-            observed = date.fromisoformat(metadata.note_date)
+    try:
+        start, end, observed = (
+            date.fromisoformat(value) if value is not None else None
+            for value in (metadata.window_start, metadata.window_end, metadata.note_date)
+        )
+        if start is not None and end is not None and observed is not None:
             in_window = start <= observed <= end
-        except (ValueError, TypeError):
-            in_window = False
+    except (ValueError, TypeError):
+        in_window = False
     if not check("date_window", in_window):
         return ScoringOutcome(tuple(gates), "rejected_date_out_of_window")
 
