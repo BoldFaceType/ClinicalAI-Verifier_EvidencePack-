@@ -2,7 +2,7 @@
 DSF-E validation rule engine.
 
 Schema version  : dsfe-v0.2
-Validator version: 0.2.0
+Validator version: see preflight_validator.validator_version()
 Updated          : 2026-04-01
 
 Rule inventory
