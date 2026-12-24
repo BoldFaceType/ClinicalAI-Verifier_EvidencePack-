@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 try:
-    from pydantic import BaseModel, ConfigDict, field_validator
+    from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 except ImportError:
     BaseModel = None
     ConfigDict = None
@@ -65,6 +65,19 @@ BOOLEAN_FALSE = {"0", "false", "no", "n"}
 VALID_SOURCE_KINDS: frozenset[str] = frozenset({"structured"})
 
 
+def _normalize_value(field: str, value: object) -> str:
+    if field == "member_id":
+        if not value or isinstance(value, (bool, list, dict, tuple, set)):
+            return ""
+        # CSV represents false, zero and empty containers as text.
+        member_id = str(value).strip()
+        return "" if member_id.casefold() in {"0", "false", "[]", "{}"} else member_id
+    if field in {"screening_score", "bipolar_history", "prior_year_depression_dx"}:
+        if isinstance(value, (int, float)):
+            return str(value)
+    return str(value or "").strip()
+
+
 if BaseModel is not None:
 
     class DsfeRowModel(BaseModel):
@@ -85,8 +98,8 @@ if BaseModel is not None:
 
         @field_validator("*", mode="before")
         @classmethod
-        def normalize_value(cls, value: object) -> str:
-            return str(value or "").strip()
+        def normalize_value(cls, value: object, info: ValidationInfo) -> str:
+            return _normalize_value(info.field_name, value)
 else:
     DsfeRowModel = None
 
@@ -115,5 +128,5 @@ class DsfeRecord:
         if DsfeRowModel is not None:
             normalized = DsfeRowModel.model_validate(row).model_dump()
         else:
-            normalized = {field: str(row.get(field, "") or "").strip() for field in ALL_FIELDS}
+            normalized = {field: _normalize_value(field, row.get(field)) for field in ALL_FIELDS}
         return cls(**normalized, input_format=input_format, row_number=row_number)
