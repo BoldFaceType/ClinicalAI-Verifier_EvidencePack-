@@ -1,6 +1,6 @@
 # Evidence Strategy Catalog
 
-This catalog documents the v0.1 denial-to-evidence mapping used by `evidence_packer`.
+This catalog documents the denial-to-evidence mapping used by `evidence_packer`.
 
 ## Intake Contract
 
@@ -48,7 +48,7 @@ Required documents:
 - `denial_letter`
 - `claim_summary`
 
-Search terms used by the v0.1 extractor:
+Search terms used by the extractor:
 
 - `authorization`
 - `approved`
@@ -94,7 +94,7 @@ Search terms:
 
 ## Clinical Evidence Fetching
 
-v0.1 reads only local note files from a directory:
+Evidence Packer reads only local note files from a directory:
 
 - `.txt`
 - `.json` with a top-level `text` or `note` field
@@ -103,28 +103,31 @@ This is intentionally a stub for future FHIR `DocumentReference` or `ClinicalImp
 
 ## Evidence Extraction
 
-The v0.1 extractor is deterministic and heuristic-based.
+By default, the offline heuristic splits each note into sentence-like segments.
+It keeps the highest-scoring eligible segment per note. A segment must match at
+least one strategy search term or denial-text term to qualify.
 
-For each note it:
-
-- splits text into sentence-like segments
-- scores segments by matching strategy search terms and denial-text terms
-- returns the best excerpt per note with a numeric confidence
-
-This keeps runtime behavior auditable while reserving true LLM orchestration for a later slice.
+Optional `--mode ai-assisted` extraction asks a model to propose quotes.
+The verifier checks candidates against the source notes and scores them
+deterministically. Only verified candidates enter the packet when verification
+runs. If no AI client is available, extraction falls back to the heuristic.
 
 ## Output Contract
 
-Generated outputs:
+Read `status` in `summary.json` to determine which files this run produced.
 
-- `summary.json`
-- `packet.json`
-- `appeal_packet.pdf`
+| Status | `output_generated` | Files written |
+| --- | --- | --- |
+| `no_action` | `false` | `summary.json` only |
+| `appeal_packet_generated` | `true` | `summary.json`, `packet.json`, `appeal_packet.pdf` |
 
-`packet.json` includes:
+`packet.json` records the denial code and text, strategy category, required
+documents and top-level `scoring_version` (currently `deterministic-v1`).
+Each entry in `evidence_excerpts` includes the source, excerpt, confidence and
+`score_breakdown`. Inspect `gates` for verification results and `features` for
+each signal's availability, weight and contribution. The `ai_audit` field is
+null when no AI verification ran.
 
-- denial metadata
-- strategy category
-- required documents
-- extracted evidence excerpts
-- `appeal_ready` boolean
+`appeal_ready` is true when the strategy is mapped and the packet contains at
+least one excerpt. Review the PDF and check the required documents separately.
+Evidence Packer v1 does not submit appeals to payers.
