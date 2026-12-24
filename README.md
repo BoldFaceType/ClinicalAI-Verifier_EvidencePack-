@@ -227,10 +227,10 @@ Parses a FHIR R4 `ClaimResponse` denial and assembles an appeal packet from clin
 
 ```bash
 # Heuristic mode (no API key required)
-evidence-packer claim_response.json notes/ out/appeal
+evidence-packer examples/evidence/claimresponse_denied.json examples/evidence/clinical_notes out/appeal
 
 # AI-assisted extraction (requires the ai extra and OPENAI_API_KEY)
-evidence-packer claim_response.json notes/ out/appeal --mode ai-assisted
+evidence-packer claim_response.json notes/ out/appeal-ai --mode ai-assisted
 
 # Guided wizard
 evidence-packer --wizard
@@ -238,10 +238,16 @@ evidence-packer --wizard
 
 ### Outputs (written to `output_dir/`)
 
+Use a fresh output directory for each run. Check `summary.json` first.
+A `no_action` run writes only that file. An `appeal_packet_generated` run writes all three files below.
+
 | File | Description |
 |------|-------------|
-| `manifest.json` | Structured appeal packet with denial code, strategy, and evidence excerpts |
-| `appeal_packet.pdf` | Formatted PDF ready for payer submission |
+| `summary.json` | Run status, `output_generated` flag and paths to any generated packet files |
+| `packet.json` | Denial, strategy, required documents, `scoring_version` and evidence excerpts with a `score_breakdown` for each |
+| `appeal_packet.pdf` | Formatted packet for human review |
+
+Evidence Packer v1 does not submit appeals to payers.
 
 ### Denial → evidence strategy mapping
 
