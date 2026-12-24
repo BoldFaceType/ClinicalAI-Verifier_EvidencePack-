@@ -65,6 +65,10 @@ BOOLEAN_FALSE = {"0", "false", "no", "n"}
 VALID_SOURCE_KINDS: frozenset[str] = frozenset({"structured"})
 
 
+def _normalize_value(value: object) -> str:
+    return "" if value is None else str(value).strip()
+
+
 if BaseModel is not None:
 
     class DsfeRowModel(BaseModel):
@@ -86,7 +90,7 @@ if BaseModel is not None:
         @field_validator("*", mode="before")
         @classmethod
         def normalize_value(cls, value: object) -> str:
-            return str(value or "").strip()
+            return _normalize_value(value)
 else:
     DsfeRowModel = None
 
@@ -115,5 +119,5 @@ class DsfeRecord:
         if DsfeRowModel is not None:
             normalized = DsfeRowModel.model_validate(row).model_dump()
         else:
-            normalized = {field: str(row.get(field, "") or "").strip() for field in ALL_FIELDS}
+            normalized = {field: _normalize_value(row.get(field)) for field in ALL_FIELDS}
         return cls(**normalized, input_format=input_format, row_number=row_number)
