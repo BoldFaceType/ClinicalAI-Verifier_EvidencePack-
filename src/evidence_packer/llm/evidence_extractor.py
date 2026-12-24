@@ -11,6 +11,7 @@ from evidence_packer.ai.contracts import CandidateEvidence, EvidenceVerification
 from evidence_packer.ai.prompts import SYSTEM_PROMPT, build_user_prompt
 from evidence_packer.ai.verifier import verify_candidate_evidence
 from evidence_packer.models.fhir_models import ClinicalNote, EvidenceExcerpt
+from evidence_packer.scoring import score_candidate
 from evidence_packer.strategy.evidence_mapper import EvidencePlan
 
 
@@ -69,28 +70,34 @@ def extract_supporting_evidence_with_audit(
             return ai_excerpts, audit
 
     excerpts: list[EvidenceExcerpt] = []
-    denial_terms = {term.lower() for term in denial_text.replace("/", " ").split() if len(term) > 3}
     for note in notes:
-        best_excerpt = ""
-        best_score = 0.0
+        best = None
         for sentence in _split_sentences(note.text):
-            sentence_terms = sentence.lower()
-            score = 0.0
-            for term in plan.search_terms:
-                if term.lower() in sentence_terms:
-                    score += 0.25
-            for term in denial_terms:
-                if term in sentence_terms:
-                    score += 0.1
-            if score > best_score:
-                best_score = score
-                best_excerpt = sentence.strip()
-        if best_excerpt:
+            breakdown = score_candidate(
+                quote=sentence,
+                note_text=note.text,
+                metadata=note.metadata,
+                search_terms=plan.search_terms,
+                denial_text=denial_text,
+                expected_sections=plan.required_documents,
+            ).breakdown
+            # Note-wide metadata alone cannot identify a supporting sentence.
+            if not breakdown or not any(
+                feature.value
+                for feature in breakdown.features
+                if feature.name in {"keyword_overlap", "denial_term_overlap"}
+            ):
+                continue
+            if best is None or breakdown.weighted_sum > best.weighted_sum:
+                best = breakdown
+                best_excerpt = sentence
+        if best:
             excerpts.append(
                 EvidenceExcerpt(
                     source=note.source,
                     excerpt=best_excerpt,
-                    confidence=min(round(best_score, 2), 0.99),
+                    confidence=best.score,
+                    score_breakdown=best.to_dict(),
                 )
             )
     excerpts.sort(key=lambda item: (-item.confidence, item.source, item.excerpt))
@@ -137,12 +144,22 @@ def _extract_with_instructor(
                         source=note.source,
                         quote=cleaned,
                         rationale=f"AI-selected evidence for {plan.category}.",
-                        confidence=0.95,
                     )
                 )
-    audit = verify_candidate_evidence(candidates, notes)
+    audit = verify_candidate_evidence(
+        candidates,
+        notes,
+        search_terms=tuple(plan.search_terms),
+        denial_text=denial_text,
+        expected_sections=tuple(plan.required_documents),
+    )
     excerpts = [
-        EvidenceExcerpt(source=item.source, excerpt=item.excerpt, confidence=item.confidence)
+        EvidenceExcerpt(
+            source=item.source,
+            excerpt=item.excerpt,
+            confidence=item.confidence,
+            score_breakdown=item.score_breakdown,
+        )
         for item in audit.verified
     ]
     excerpts.sort(key=lambda item: (-item.confidence, item.source, item.excerpt))
@@ -177,6 +194,5 @@ def _build_instructor_client() -> SupportsResponses | None:
 
 
 def _split_sentences(text: str) -> list[str]:
-    normalized = text.replace("\n", " ")
-    sentences = [part.strip() for part in normalized.split(".") if part.strip()]
-    return sentences or [normalized.strip()]
+    sentences = [part.strip() for part in text.split(".") if part.strip()]
+    return sentences or [text.strip()]

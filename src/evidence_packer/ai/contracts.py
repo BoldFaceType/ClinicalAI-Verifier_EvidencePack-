@@ -18,6 +18,7 @@ class VerifiedEvidence:
     confidence: float
     rationale: str
     verification_status: str = "verified"
+    score_breakdown: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)

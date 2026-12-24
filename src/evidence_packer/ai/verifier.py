@@ -7,11 +7,16 @@ from evidence_packer.ai.contracts import (
     VerifiedEvidence,
 )
 from evidence_packer.models.fhir_models import ClinicalNote
+from evidence_packer.scoring import NoteMetadata, score_candidate
 
 
 def verify_candidate_evidence(
     candidates: list[CandidateEvidence],
     notes: list[ClinicalNote],
+    *,
+    search_terms: tuple[str, ...] = (),
+    denial_text: str = "",
+    expected_sections: tuple[str, ...] = (),
 ) -> EvidenceVerificationResult:
     notes_by_source = {note.source: note for note in notes}
     verified: list[VerifiedEvidence] = []
@@ -21,22 +26,24 @@ def verify_candidate_evidence(
         quote = candidate.quote.strip()
         source = candidate.source.strip()
         note = notes_by_source.get(source)
-        if note is None:
-            rejected.append(
-                _reject(candidate, "rejected_source_not_found")
-            )
+        outcome = score_candidate(
+            quote=quote,
+            note_text=note.text if note else None,
+            metadata=note.metadata if note else NoteMetadata(),
+            search_terms=search_terms,
+            denial_text=denial_text,
+            expected_sections=expected_sections,
+        )
+        if outcome.rejection_code:
+            rejected.append(_reject(candidate, outcome.rejection_code))
             continue
-        if not quote:
-            rejected.append(_reject(candidate, "rejected_empty_quote"))
-            continue
-        if quote not in note.text:
-            rejected.append(_reject(candidate, "rejected_quote_not_found"))
-            continue
+        assert outcome.breakdown is not None
         verified.append(
             VerifiedEvidence(
                 source=source,
                 excerpt=quote,
-                confidence=_clamp_confidence(candidate.confidence),
+                confidence=outcome.breakdown.score,
+                score_breakdown=outcome.breakdown.to_dict(),
                 rationale=candidate.rationale.strip(),
             )
         )
@@ -58,4 +65,3 @@ def _reject(candidate: CandidateEvidence, status: str) -> RejectedEvidence:
 
 def _clamp_confidence(value: float) -> float:
     return min(max(round(float(value), 2), 0.0), 0.99)
-

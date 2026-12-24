@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from evidence_packer.models.fhir_models import EvidenceExcerpt
+from evidence_packer.scoring import DETERMINISTIC_V1
 from evidence_packer.strategy.evidence_mapper import EvidencePlan
 
 
@@ -31,6 +32,7 @@ def generate_appeal_packet(
         "denial_text": denial_text,
         "strategy_category": evidence_plan.category,
         "required_documents": list(required_documents),
+        "scoring_version": DETERMINISTIC_V1.version,
         "evidence_excerpts": [excerpt.__dict__ for excerpt in excerpts],
         "ai_audit": ai_audit,
         "appeal_ready": bool(excerpts),
