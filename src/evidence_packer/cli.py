@@ -85,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Require AI-proposed evidence to appear verbatim in the cited source note.",
     )
     parser.add_argument(
+        "--zip",
+        action="store_true",
+        help="Also save the packet JSON, PDF, and summary in an unencrypted appeal_packet.zip.",
+    )
+    parser.add_argument(
         "--no-color",
         action="store_true",
         help="Disable ANSI colors and terminal highlighting.",
@@ -120,6 +125,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             config["output_dir"],
             use_ai=bool(config["use_ai"]),
             verify_citations=bool(config["verify_citations"]),
+            export_zip=args.zip,
         )
     except (OSError, ValueError) as exc:
         payload = build_error_payload(
@@ -227,16 +233,16 @@ def _print_human_summary(summary: dict[str, object], palette: Palette) -> None:
         print(palette.success("Appeal packet generated"))
     elif summary.get("status") == "verification_unavailable":
         print(palette.error("Required citation verification unavailable. No packet generated."))
-        if summary.get("output_directory_reused"):
-            print(
-                palette.error(
-                    "Output directory is not empty. Existing files unchanged. Use a new output directory."
-                )
-            )
     elif summary.get("status") == "no_action":
         print(palette.warning("No denial action required"))
     else:
         print(palette.error("Evidence packing ended with an unexpected state"))
+    if summary.get("output_directory_reused"):
+        print(
+            palette.error(
+                "Output directory is not empty. Existing files unchanged. Use a new output directory."
+            )
+        )
     print_kv(palette, "Status", str(summary.get("status", "")))
     print_kv(palette, "Denial Code", str(summary.get("denial_code", "n/a")))
     print_kv(palette, "Strategy", str(summary.get("strategy_category", "n/a")))
