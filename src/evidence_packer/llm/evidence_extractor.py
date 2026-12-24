@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from evidence_packer.ai.contracts import CandidateEvidence, EvidenceVerificationResult
 from evidence_packer.ai.prompts import SYSTEM_PROMPT, build_user_prompt
@@ -30,12 +30,12 @@ class OpenAIClientAdapter:
             kwargs["model"] = self.model
         kwargs.setdefault("response_format", {"type": "json_object"})
         response = self.client.chat.completions.create(*args, **kwargs)
-        content = response.choices[0].message.content or "{}"
+        content = response.choices[0].message.content
         return EvidenceExtractionResponse.model_validate(json.loads(content))
 
 
 class EvidenceExtractionResponse(BaseModel):
-    excerpts: list[str] = Field(default_factory=list)
+    excerpts: list[str]
 
 
 def extract_supporting_evidence(
@@ -64,10 +64,29 @@ def extract_supporting_evidence_with_audit(
     use_ai: bool = False,
     client: SupportsResponses | None = None,
 ) -> tuple[list[EvidenceExcerpt], EvidenceVerificationResult | None]:
+    excerpts, audit, _ = extract_with_status(notes, plan, denial_text, use_ai=use_ai, client=client)
+    return excerpts, audit
+
+
+class _AIUnavailable(Exception):
+    """Only fixed reason codes may cross the provider boundary."""
+
+
+def extract_with_status(
+    notes: list[ClinicalNote],
+    plan: EvidencePlan,
+    denial_text: str,
+    *,
+    use_ai: bool,
+    client: SupportsResponses | None = None,
+) -> tuple[list[EvidenceExcerpt], EvidenceVerificationResult | None, str | None]:
+    reason = None
     if use_ai:
-        ai_excerpts, audit = _extract_with_instructor(notes, plan, denial_text, client=client)
-        if audit is not None:
-            return ai_excerpts, audit
+        try:
+            excerpts, audit = _extract_with_instructor(notes, plan, denial_text, client=client)
+            return excerpts, audit, None
+        except _AIUnavailable as exc:
+            reason = str(exc)
 
     excerpts: list[EvidenceExcerpt] = []
     for note in notes:
@@ -101,7 +120,7 @@ def extract_supporting_evidence_with_audit(
                 )
             )
     excerpts.sort(key=lambda item: (-item.confidence, item.source, item.excerpt))
-    return excerpts, None
+    return excerpts, None, reason
 
 
 def _extract_with_instructor(
@@ -111,32 +130,41 @@ def _extract_with_instructor(
     *,
     client: SupportsResponses | None = None,
 ) -> tuple[list[EvidenceExcerpt], EvidenceVerificationResult | None]:
-    active_client = client or _build_instructor_client()
+    try:
+        active_client = client or _build_instructor_client()
+    except ImportError:
+        raise _AIUnavailable("sdk_missing") from None
+    except Exception:
+        raise _AIUnavailable("provider_error") from None
     if active_client is None:
-        return [], None
+        raise _AIUnavailable("credentials_missing")
 
     candidates: list[CandidateEvidence] = []
     for note in notes:
-        response = active_client.create(
-            model="gpt-4.1-mini",
-            response_model=EvidenceExtractionResponse,
-            messages=[
-                {
-                    "role": "system",
-                    "content": SYSTEM_PROMPT,
-                },
-                {
-                    "role": "user",
-                    "content": build_user_prompt(
-                        denial_text=denial_text,
-                        strategy_category=plan.category,
-                        search_terms=plan.search_terms,
-                        note_text=note.text,
-                    ),
-                },
-            ],
-        )
-        for excerpt in response.excerpts[:3]:
+        try:
+            response = active_client.create(
+                model="gpt-4.1-mini",
+                response_model=EvidenceExtractionResponse,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": SYSTEM_PROMPT,
+                    },
+                    {
+                        "role": "user",
+                        "content": build_user_prompt(
+                            denial_text=denial_text,
+                            strategy_category=plan.category,
+                            search_terms=plan.search_terms,
+                            note_text=note.text,
+                        ),
+                    },
+                ],
+            )
+            proposals = EvidenceExtractionResponse(excerpts=response.excerpts).excerpts
+        except Exception:
+            raise _AIUnavailable("provider_error") from None
+        for excerpt in proposals[:3]:
             cleaned = excerpt.strip()
             if cleaned:
                 candidates.append(
@@ -167,10 +195,7 @@ def _extract_with_instructor(
 
 
 def _build_instructor_client() -> SupportsResponses | None:
-    try:
-        from openai import AzureOpenAI, OpenAI
-    except ImportError:
-        return None
+    from openai import AzureOpenAI, OpenAI
 
     azure_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
     azure_key = os.getenv("AZURE_OPENAI_API_KEY")

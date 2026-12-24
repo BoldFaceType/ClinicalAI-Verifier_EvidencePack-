@@ -18,6 +18,7 @@ def generate_appeal_packet(
     evidence_plan: EvidencePlan,
     excerpts: list[EvidenceExcerpt],
     ai_audit: dict[str, object] | None = None,
+    extraction: dict[str, object] | None = None,
 ) -> dict[str, object]:
     output_dir.mkdir(parents=True, exist_ok=True)
     packet_path = output_dir / "appeal_packet.pdf"
@@ -35,6 +36,7 @@ def generate_appeal_packet(
         "scoring_version": DETERMINISTIC_V1.version,
         "evidence_excerpts": [excerpt.__dict__ for excerpt in excerpts],
         "ai_audit": ai_audit,
+        "extraction": extraction,
         "appeal_ready": bool(excerpts),
         "packet_pdf": str(packet_path),
     }
