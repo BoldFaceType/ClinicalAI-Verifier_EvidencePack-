@@ -229,8 +229,8 @@ Parses a FHIR R4 `ClaimResponse` denial and assembles an appeal packet from clin
 # Heuristic mode (no API key required)
 evidence-packer examples/evidence/claimresponse_denied.json examples/evidence/clinical_notes out/appeal
 
-# AI-assisted extraction (requires the ai extra and OPENAI_API_KEY)
-evidence-packer claim_response.json notes/ out/appeal-ai --mode ai-assisted
+# OpenAI example (optional): install with pip install -e ".[ai]" and set OPENAI_API_KEY
+evidence-packer examples/evidence/claimresponse_denied.json examples/evidence/clinical_notes out/appeal-ai --mode ai-assisted
 
 # Guided wizard
 evidence-packer --wizard
