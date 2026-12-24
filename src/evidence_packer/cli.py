@@ -119,6 +119,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             config["notes_dir"],
             config["output_dir"],
             use_ai=bool(config["use_ai"]),
+            verify_citations=bool(config["verify_citations"]),
         )
     except (OSError, ValueError) as exc:
         payload = build_error_payload(
@@ -178,9 +179,7 @@ def _collect_cli_config(
     chosen_notes = Path(
         prompt_text("Clinical notes directory", default=str(notes_dir or "samples/clinical_notes"))
     )
-    chosen_output = Path(
-        prompt_text("Output directory", default=str(output_dir or "out/evidence"))
-    )
+    chosen_output = Path(prompt_text("Output directory", default=str(output_dir or "out/evidence")))
     ai_choice = prompt_choice(
         "Extraction mode.",
         {"h": "heuristic (offline-safe)", "a": "ai-assisted with Instructor"},
@@ -207,7 +206,7 @@ def _collect_cli_config(
             output_dir=chosen_output,
             use_ai=ai_choice == "a",
             mode="ai-assisted" if ai_choice == "a" else "deterministic",
-            verify_citations=True,
+            verify_citations=verify_citations,
             palette=palette,
         )
     if not confirm("Generate the packet now?", default=True):
@@ -218,7 +217,7 @@ def _collect_cli_config(
         "output_dir": chosen_output,
         "use_ai": ai_choice == "a",
         "mode": "ai-assisted" if ai_choice == "a" else "deterministic",
-        "verify_citations": True,
+        "verify_citations": verify_citations,
     }
 
 
@@ -226,6 +225,14 @@ def _print_human_summary(summary: dict[str, object], palette: Palette) -> None:
     print()
     if summary.get("output_generated"):
         print(palette.success("Appeal packet generated"))
+    elif summary.get("status") == "verification_unavailable":
+        print(palette.error("Required citation verification unavailable. No packet generated."))
+        if summary.get("output_directory_reused"):
+            print(
+                palette.error(
+                    "Output directory is not empty. Existing files unchanged. Use a new output directory."
+                )
+            )
     elif summary.get("status") == "no_action":
         print(palette.warning("No denial action required"))
     else:
@@ -234,6 +241,14 @@ def _print_human_summary(summary: dict[str, object], palette: Palette) -> None:
     print_kv(palette, "Denial Code", str(summary.get("denial_code", "n/a")))
     print_kv(palette, "Strategy", str(summary.get("strategy_category", "n/a")))
     print_kv(palette, "AI Assisted", str(summary.get("ai_assisted", False)))
+    for key in (
+        "requested_mode",
+        "actual_mode",
+        "verification_required",
+        "verification_status",
+        "fallback_reason",
+    ):
+        print_kv(palette, key.replace("_", " ").title(), str(summary.get(key)))
     outputs = summary.get("outputs", {})
     if isinstance(outputs, dict):
         for label, path in outputs.items():

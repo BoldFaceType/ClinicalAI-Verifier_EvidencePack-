@@ -18,6 +18,7 @@ def generate_appeal_packet(
     denial_text: str,
     evidence_plan: EvidencePlan,
     excerpts: list[EvidenceExcerpt],
+    extraction: dict[str, object] | None = None,
     ai_audit: dict[str, object] | None = None,
     denial_reasons: list[DenialReason] | None = None,
 ) -> dict[str, object]:
@@ -40,6 +41,7 @@ def generate_appeal_packet(
         "scoring_version": DETERMINISTIC_V1.version,
         "evidence_excerpts": [excerpt.__dict__ for excerpt in excerpts],
         "ai_audit": ai_audit,
+        "extraction": extraction,
         "appeal_ready": bool(excerpts),
         "packet_pdf": str(packet_path),
     }
