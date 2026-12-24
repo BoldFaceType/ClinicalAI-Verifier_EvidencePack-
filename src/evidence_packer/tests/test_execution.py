@@ -53,6 +53,30 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(summary["fallback_reason"], "sdk_missing")
         self.assertEqual(summary["verification_status"], "unavailable")
 
+    @patch.dict(sys.modules, {"openai": None})
+    def test_failed_verification_preserves_prior_run(self):
+        with TemporaryDirectory() as output:
+            args = [
+                str(SAMPLES / "claimresponse_denied.json"),
+                str(SAMPLES / "clinical_notes"),
+                output,
+                "--no-color",
+            ]
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(args), 0)
+            directory = Path(output)
+            before = {p.name: p.read_bytes() for p in directory.iterdir()}
+            self.assertTrue({"summary.json", "packet.json", "appeal_packet.pdf"} <= before.keys())
+            with redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(main([*args, "--mode", "ai-assisted", "--verify-citations"]), 1)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in directory.iterdir()})
+            self.assertIn("Use a new output directory", stdout.getvalue())
+            result = json.loads(stdout.getvalue()[stdout.getvalue().index("{") :])
+            self.assertEqual(result["status"], "verification_unavailable")
+            self.assertEqual(result["fallback_reason"], "sdk_missing")
+            self.assertFalse(result["output_generated"])
+            self.assertTrue(result["output_directory_reused"])
+
     @patch(BUILD)
     def test_provider_failure(self, build):
         build.return_value.create.side_effect = RuntimeError("private-detail")

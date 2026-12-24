@@ -98,7 +98,14 @@ def run_packaging(
             "output_generated": False,
         }
         output_dir.mkdir(parents=True, exist_ok=True)
-        (output_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        if any(output_dir.iterdir()):
+            summary["output_directory_reused"] = True
+            return summary
+        try:
+            with (output_dir / "summary.json").open("x", encoding="utf-8") as stream:
+                json.dump(summary, stream, indent=2)
+        except FileExistsError:
+            summary["output_directory_reused"] = True
         return summary
 
     manifest = generate_appeal_packet(

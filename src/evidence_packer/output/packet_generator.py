@@ -17,8 +17,8 @@ def generate_appeal_packet(
     denial_text: str,
     evidence_plan: EvidencePlan,
     excerpts: list[EvidenceExcerpt],
-    ai_audit: dict[str, object] | None = None,
     extraction: dict[str, object] | None = None,
+    ai_audit: dict[str, object] | None = None,
 ) -> dict[str, object]:
     output_dir.mkdir(parents=True, exist_ok=True)
     packet_path = output_dir / "appeal_packet.pdf"

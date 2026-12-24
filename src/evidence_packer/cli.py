@@ -227,6 +227,12 @@ def _print_human_summary(summary: dict[str, object], palette: Palette) -> None:
         print(palette.success("Appeal packet generated"))
     elif summary.get("status") == "verification_unavailable":
         print(palette.error("Required citation verification unavailable. No packet generated."))
+        if summary.get("output_directory_reused"):
+            print(
+                palette.error(
+                    "Output directory is not empty. Existing files unchanged. Use a new output directory."
+                )
+            )
     elif summary.get("status") == "no_action":
         print(palette.warning("No denial action required"))
     else:
