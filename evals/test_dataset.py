@@ -77,7 +77,7 @@ class DatasetTests(unittest.TestCase):
         )
         catalog = (gen.ROOT.parent / "docs/rule_catalog.md").read_text(encoding="utf8")
         rules = set(re.findall(r"\x60(FR\d+_[A-Z_]+)\x60", catalog))
-        self.assertEqual(len(rules), 28)
+        self.assertEqual(len(rules), 30)
         counts = Counter(r for c in self.cases for r in c.get("rule_ids", []))
         self.assertEqual(set(counts), rules)
         self.assertGreaterEqual(min(counts.values()), 6)
