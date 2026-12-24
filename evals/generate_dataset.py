@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "dataset.jsonl"
+DATE_DELTA = ROOT / "date_rules_v2.jsonl"
 MANIFEST = ROOT / "coverage.json"
 VERSION = "1.0"
 SEED = 175
@@ -119,7 +120,7 @@ def evidence(i, rng):
     )
 
 
-def validator(i):
+def validator(i, date_version=1):
     key = f"SYN-V{i:03}"
     start = date(2024 + i // 28, 1, 1) + timedelta(days=i % 28)
     row = dict(
@@ -160,6 +161,25 @@ def validator(i):
         (["FR6_MEMBER_EXCLUDED_BIPOLAR_HISTORY"], dict(bipolar_history=True)),
         (["FR6_MEMBER_EXCLUDED_PRIOR_DEPRESSION"], dict(prior_year_depression_dx=True)),
     ]
+    if type(date_version) is not int or date_version not in (1, 2):
+        raise ValueError(f"Unknown date rule version {date_version!r}")
+    if date_version == 2:
+        # Keep case IDs, format distribution and all unrelated labels stable.
+        mutations[14], mutations[19], mutations[20], mutations[21] = (
+            (
+                ["FR2_INVALID_SCREENING_DATE_FORMAT", "FR5_INVALID_FOLLOW_UP_DATE"],
+                dict(screening_date="01/01/2025", follow_up_date="01/02/2025"),
+            ),
+            (
+                [
+                    "FR4_POSITIVE_SCREEN_WITH_CODE_FOLLOW_UP_TIMING_UNVERIFIABLE_MISSING_DATE",
+                    "FR5_INVALID_FOLLOW_UP_CODE",
+                ],
+                dict(screening_score=3, follow_up_code="SYN"),
+            ),
+            (["FR5_IMPOSSIBLE_FOLLOW_UP_DATE"], dict(follow_up_date="2025-02-29")),
+            (["FR2_IMPOSSIBLE_SCREENING_DATE"], dict(screening_date="2025-02-30")),
+        )
     fmt = "ndjson" if (i + i // 28) % 2 else "csv"
     tags = [fmt]
     if i < 168:
@@ -200,7 +220,13 @@ def artifacts():
             "Parquet tags designate optional replays.",
         ],
     )
+    replacements = [
+        updated
+        for i in range(200)
+        if (updated := validator(i, date_version=2)) != cases[300 + i]
+    ]
     return {
+        DATE_DELTA: "".join(json.dumps(c, separators=(",", ":")) + "\n" for c in replacements).encode(),
         DATA: "".join(json.dumps(c, separators=(",", ":")) + "\n" for c in cases).encode(),
         MANIFEST: (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(),
     }

@@ -8,7 +8,8 @@ from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from generate_dataset import DATA, PACK, VALIDATE
+from date_contract import ACTIVE, catalog
+from generate_dataset import DATA, DATE_DELTA, PACK, VALIDATE
 
 from evidence_packer.pipeline import run_packaging
 from preflight_validator.pipeline import run_validation
@@ -100,14 +101,27 @@ def summarize(rows):
     )
 
 
+def dataset(version):
+    catalog(version)  # Reject unknown contracts before evaluating any cases.
+    cases = [json.loads(line) for line in DATA.read_bytes().splitlines()]
+    if version == 2:
+        updates = [json.loads(line) for line in DATE_DELTA.read_bytes().splitlines()]
+        by_id = {case["case_id"]: case for case in updates}
+        if len(by_id) != len(updates):
+            raise ValueError("Duplicate date case")
+        cases = [by_id.pop(case["case_id"], case) for case in cases]
+        if by_id:
+            raise ValueError("Unknown date case")
+    return cases
+
+
 def report():
     slices = defaultdict(list)
     tags = defaultdict(list)
     failures = []
     changed = []
     parquet = find_spec("pyarrow") is not None
-    for line in DATA.read_bytes().splitlines():
-        case = json.loads(line)
+    for case in dataset(ACTIVE):
         row = evaluate(case)
         slices[case["slice"]].append(row)
         if not row["passed"]:

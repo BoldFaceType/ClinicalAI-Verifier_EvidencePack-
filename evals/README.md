@@ -62,3 +62,10 @@ CSV and NDJSON each cover 100 parents. With the parquet extra installed,
 28 tagged rows also run as Parquet and contribute only to that tag. Otherwise
 parquet_available is false and the tag is omitted. Typed zero and false should
 survive ingestion. Missing-field findings on those values count as failures.
+
+During the NON-170 rollout, the unmarked engine uses date rules v1 and the
+checked-in dataset and coverage manifest. With engine marker
+`DATE_RULE_VERSION = 2`, the runner replaces 24 cases by ID from
+`date_rules_v2.jsonl`. Unknown versions fail before scoring. The generator
+rebuilds both files independently of product code. Tests check both versions
+against their respective catalogs and all 200 generated validator cases.
