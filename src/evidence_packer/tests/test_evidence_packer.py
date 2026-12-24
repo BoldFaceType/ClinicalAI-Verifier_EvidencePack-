@@ -24,6 +24,48 @@ class MixedAIClient:
 
 
 class EvidencePackerTests(unittest.TestCase):
+    def test_packet_denial_reasons(self):
+        root = make_temp_dir("packet_reasons")
+        self.addCleanup(cleanup_temp_dir, root)
+        notes = root / "notes"
+        notes.mkdir()
+        (notes / "note.txt").write_text("Prior authorization was approved.")
+        claim = root / "claim.json"
+        reasons = [
+            {"code": "AUTH-001", "text": "Prior authorization missing"},
+            {"code": "DOC", "text": "Clinical records missing"},
+            {"code": "DUP", "text": "Duplicate claim"},
+        ]
+        for expected in (reasons, []):
+            with self.subTest(reasons=expected):
+                adjudications = [
+                    {"reason": {"coding": [{"code": r["code"]}], "text": r["text"]}}
+                    for r in expected
+                ]
+                payload = {
+                    "resourceType": "ClaimResponse",
+                    "outcome": "error",
+                    "disposition": "Review required",
+                    "item": [
+                        {"adjudication": adjudications[:2]},
+                        {"adjudication": adjudications[2:]},
+                    ]
+                    if expected
+                    else [],
+                }
+                claim.write_text(json.dumps(payload))
+                out = root / str(len(expected))
+                run_packaging(claim, notes, out)
+                packet = json.loads((out / "packet.json").read_text())
+                self.assertEqual(packet["denial_reasons"], expected)
+                if expected:
+                    self.assertEqual(packet["denial_code"], reasons[0]["code"])
+                    self.assertEqual(packet["denial_text"], reasons[0]["text"])
+                    self.assertEqual(packet["strategy_category"], "prior_auth_missing")
+                else:
+                    self.assertEqual(packet["denial_code"], "UNKNOWN")
+                    self.assertEqual(packet["denial_text"], payload["disposition"])
+
     def test_note_integrity(self):
         root = make_temp_dir("note_integrity")
         self.addCleanup(cleanup_temp_dir, root)
