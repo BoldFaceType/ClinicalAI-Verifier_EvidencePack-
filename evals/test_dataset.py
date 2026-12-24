@@ -3,18 +3,17 @@ import math
 import re
 import unittest
 from collections import Counter
+from unittest.mock import patch
 
 import generate_dataset as gen
-from date_contract import catalog
+from date_contract import CATALOG, engine
 from run_dataset import dataset, findings, summarize
 
 
 class DatasetTests(unittest.TestCase):
-    version = 1
-
     @classmethod
     def setUpClass(cls):
-        cls.cases = dataset(cls.version)
+        cls.cases = dataset()
 
     def test_regeneration(self):
         for path, data in gen.artifacts().items():
@@ -78,9 +77,9 @@ class DatasetTests(unittest.TestCase):
                 75,
             ),
         )
-        content = catalog(self.version).read_text(encoding="utf8")
+        content = CATALOG.read_text(encoding="utf8")
         rules = set(re.findall(r"\x60(FR\d+_[A-Z_]+)\x60", content))
-        self.assertEqual(len(rules), {1: 28, 2: 30}[self.version])
+        self.assertEqual(len(rules), 30)
         counts = Counter(r for c in self.cases for r in c.get("rule_ids", []))
         self.assertEqual(set(counts), rules)
         self.assertGreaterEqual(min(counts.values()), 6)
@@ -105,21 +104,15 @@ class DatasetTests(unittest.TestCase):
 
     def test_exact_validator_cases(self):
         actual = [c for c in self.cases if c["slice"] == gen.VALIDATE]
-        self.assertEqual(actual, [gen.validator(i, self.version) for i in range(200)])
-
-
-class DateV2DatasetTests(DatasetTests):
-    version = 2
+        self.assertEqual(actual, [gen.validator(i) for i in range(200)])
 
 
 class RunnerTests(unittest.TestCase):
-    def test_unknown_version(self):
-        for version in (0, 3, None, "2", True):
-            with self.subTest(version=version):
+    def test_incompatible_engine_fails_before_scoring(self):
+        for version in (1, 3):
+            with self.subTest(version=version), patch.object(engine, "DATE_RULE_VERSION", version):
                 with self.assertRaises(ValueError):
-                    dataset(version)
-                with self.assertRaises(ValueError):
-                    gen.validator(0, version)
+                    dataset()
 
     def test_reject_path_formats(self):
         for value in ("../csv", "/tmp/input.csv", r"..\input.csv"):
