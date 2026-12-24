@@ -62,6 +62,11 @@ class EvidencePackerTests(unittest.TestCase):
             self.assertEqual(summary["strategy_category"], "prior_auth_missing")
             packet = json.loads((output_dir / "packet.json").read_text(encoding="utf-8"))
             self.assertTrue(packet["appeal_ready"])
+            self.assertEqual(packet["scoring_version"], "deterministic-v1")
+            excerpt = packet["evidence_excerpts"][0]
+            breakdown = excerpt["score_breakdown"]
+            self.assertEqual(breakdown["score"], excerpt["confidence"])
+            self.assertEqual(breakdown["features"][2]["status"], "unavailable")
             self.assertEqual(packet["strategy_category"], "prior_auth_missing")
             self.assertTrue((output_dir / "appeal_packet.pdf").exists())
         finally:

@@ -11,6 +11,7 @@ from evidence_packer.llm.evidence_extractor import (
     extract_supporting_evidence,
 )
 from evidence_packer.models.fhir_models import ClinicalNote
+from evidence_packer.scoring import NoteMetadata
 from evidence_packer.strategy.evidence_mapper import EvidencePlan
 
 
@@ -29,6 +30,11 @@ class HallucinatingInstructorClient:
 
 
 class EvidenceExtractorTests(unittest.TestCase):
+    def test_section_match_alone_does_not_select_unrelated_text(self):
+        note = ClinicalNote("note", "Unrelated.", NoteMetadata(section_type="authorization"))
+        plan = EvidencePlan("prior_auth_missing", ["authorization"], ["approval"])
+        self.assertEqual(extract_supporting_evidence([note], plan, "Missing approval"), [])
+
     def test_instructor_path_returns_structured_excerpts(self) -> None:
         notes = [
             ClinicalNote(
@@ -49,7 +55,10 @@ class EvidenceExtractorTests(unittest.TestCase):
             client=FakeInstructorClient(),
         )
         self.assertEqual(len(excerpts), 1)
-        self.assertEqual(excerpts[0].confidence, 0.95)
+        self.assertEqual(excerpts[0].confidence, 0.35)
+        deterministic = extract_supporting_evidence(notes, plan, "Missing authorization")
+        self.assertIsNotNone(excerpts[0].score_breakdown)
+        self.assertEqual(excerpts[0].score_breakdown, deterministic[0].score_breakdown)
 
     def test_instructor_path_rejects_non_verbatim_ai_excerpts(self) -> None:
         notes = [

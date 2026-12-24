@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from evidence_packer.scoring import NoteMetadata
+
 try:
     from pydantic import BaseModel, ConfigDict, Field
 except ImportError:
@@ -28,6 +30,7 @@ class DenialDecision:
 class ClinicalNote:
     source: str
     text: str
+    metadata: NoteMetadata = NoteMetadata()
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,7 @@ class EvidenceExcerpt:
     source: str
     excerpt: str
     confidence: float
+    score_breakdown: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)
