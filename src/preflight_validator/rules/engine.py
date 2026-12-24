@@ -64,6 +64,8 @@ from preflight_validator.schemas.dsfe import (
     DsfeRecord,
 )
 
+DATE_RULE_VERSION = 2
+
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _YEAR_RE = re.compile(r"^\d{4}$")
 
