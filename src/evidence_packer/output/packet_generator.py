@@ -71,7 +71,8 @@ def _format_ai_audit_lines(ai_audit: dict[str, object] | None) -> list[str]:
     ]
 
 
-# 72pt top start, 14pt leading, 72pt bottom margin on US Letter: 50 lines fit.
+# Preserve the existing US Letter layout: first baseline at y=760pt,
+# 14pt leading, and 50 lines per page (last baseline at y=74pt).
 _LINES_PER_PAGE = 50
 
 
