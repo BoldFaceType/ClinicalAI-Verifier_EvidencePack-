@@ -34,3 +34,31 @@ Adapted from Mini-Jev revision `a3dc24141637742fd66b3afae0454929f7315417`,
 including `evals/slices.yaml`, the seed task manifest, the shared-outcome
 twin convention, ADR-005 and `evals/scoring/proper_scores.py`. The reporting
 categories, binary event and housekeeping perturbation are local choices.
+
+## NON-175 dataset
+
+Run `python evals/generate_dataset.py` to rebuild the JSONL and manifest or add
+`--check` to compare bytes. Run `make eval-dataset` from the root with default
+validator settings. It emits one JSON report. Execution errors fail the command.
+Quality differences appear in failed_cases and changed_twins without a threshold.
+
+Each synthetic JSONL line is one parent. A nested twin inherits its parent's
+inputs and labels and appends one note. Only runner-created names are used for
+temporary files. The first adjudication controls routing. Negated, superseded,
+unrelated and unmapped evidence has no accepted quotes. Dates and IDs vary
+within templates. These are correlated probes, unsuitable for estimating
+real-world prevalence or clinical performance.
+
+Parent pass requires exact category, readiness and source/text set (ignoring
+a final period), or exact ordered finding IDs. Twin invariance compares category,
+readiness and source/text confidence maps independently of parent correctness.
+Quote precision and recall pool counts within each slice or tag. For each
+emitted parent quote, y indicates exact gold membership and p is the extractor
+confidence. Report mean binary Brier `(p-y)^2` and negative natural log of the
+assigned probability floored at 1e-15. Recall captures omissions. Undefined
+metrics are null. Confidence scores are heuristic.
+
+CSV and NDJSON each cover 100 parents. With the parquet extra installed,
+28 tagged rows also run as Parquet and contribute only to that tag. Otherwise
+parquet_available is false and the tag is omitted. Typed zero and false should
+survive ingestion. Missing-field findings on those values count as failures.

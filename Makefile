@@ -9,7 +9,7 @@
 #   make pack      Run evidence-packer against the sample claim/notes
 #   make clean     Remove caches, build artifacts, and sample run output
 
-.PHONY: install lint test eval validate pack clean
+.PHONY: eval-dataset install lint test eval validate pack clean
 
 PYTHON ?= python3
 SAMPLE_DSFE := examples/preflight/dsfe_input.csv
@@ -24,8 +24,12 @@ lint:
 	ruff check src tests
 
 test:
+	$(PYTHON) -m unittest discover -s evals -v
 	$(PYTHON) -m unittest discover -s tests -v
 	$(PYTHON) -m unittest discover -s src -t src -v
+
+eval-dataset:
+	@$(PYTHON) evals/run_dataset.py
 
 eval:
 	$(PYTHON) evals/run_golden.py
