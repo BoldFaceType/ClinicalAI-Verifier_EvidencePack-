@@ -91,9 +91,19 @@ pip install -e .
 
 # With optional Parquet support
 pip install -e ".[parquet]"
+
+# OpenAI or Azure OpenAI
+pip install -e ".[ai]"
+
+# Azure OpenAI plus Azure AI Search
+pip install -e ".[azure]"
 ```
 
 Requires Python 3.11+. No LLM API keys needed for standard operation.
+For a locked install, run `uv sync --locked --python 3.12` and append
+`--extra parquet`, `--extra ai`, or `--extra azure` as needed.
+Check the AI SDK offline in the activated AI environment with
+`python -c "from openai import OpenAI, AzureOpenAI"`. See [Azure setup](docs/azure_setup.md) for deployment settings.
 
 ---
 
@@ -150,7 +160,7 @@ Copy `.env.example` to `.env` and fill in as needed — both variables are optio
 
 | Variable | Used by | Purpose |
 |----------|---------|---------|
-| `OPENAI_API_KEY` | `evidence-packer --use-ai` | Enables AI-assisted evidence extraction. Without it, heuristic (keyword) mode is used. |
+| `OPENAI_API_KEY` | `evidence-packer --mode ai-assisted` | Configures OpenAI with the `ai` extra. Azure OpenAI uses separate settings. |
 | `CLINICAL_AI_CONFIG` | `validate-dsfe` | Path to a `config.toml` overriding DSF-E rule constants. Default: `./config.toml` in the working directory. |
 
 ### Rule configuration (`config.toml`)
@@ -219,8 +229,8 @@ Parses a FHIR R4 `ClaimResponse` denial and assembles an appeal packet from clin
 # Heuristic mode (no API key required)
 evidence-packer claim_response.json notes/ out/appeal
 
-# AI-assisted extraction (requires OPENAI_API_KEY)
-evidence-packer claim_response.json notes/ out/appeal --use-ai
+# AI-assisted extraction (requires the ai extra and OPENAI_API_KEY)
+evidence-packer claim_response.json notes/ out/appeal --mode ai-assisted
 
 # Guided wizard
 evidence-packer --wizard
