@@ -16,6 +16,7 @@ Stage 2  - data_structure_validation
   FR2_NON_STRUCTURED_CAPTURE          ERROR  source_kind != "structured"
   FR2_NON_NUMERIC_SCREENING_SCORE     ERROR  score is not numeric
   FR2_NON_DISCRETE_SCREENING_SCORE    ERROR  score contains decimal point
+  FR2_IMPOSSIBLE_SCREENING_DATE ERROR  impossible calendar date
   FR2_INVALID_SCREENING_DATE_FORMAT   ERROR  screening_date not YYYY-MM-DD (NEW v0.2)
   FR2_INVALID_MEASURE_YEAR_FORMAT     WARN   measure_year present but not 4-digit YYYY (NEW v0.2)
 
@@ -25,11 +26,12 @@ Stage 3  - value_set_validation
 
 Stage 4  - threshold_logic_validation
   FR4_POSITIVE_SCREEN_MISSING_FOLLOW_UP_CODE  ERROR  score >= threshold but no follow-up code
+  FR4_POSITIVE_SCREEN_WITH_CODE_FOLLOW_UP_TIMING_UNVERIFIABLE_MISSING_DATE ERROR
 
 Stage 5  - follow_up_validation
   FR5_INVALID_FOLLOW_UP_CODE          ERROR  follow_up_code not in approved CPT/HCPCS set
   FR5_INVALID_FOLLOW_UP_DATE          ERROR  follow_up_date not YYYY-MM-DD
-  FR5_INVALID_SCREENING_DATE          ERROR  screening_date not parseable when follow-up present
+  FR5_IMPOSSIBLE_FOLLOW_UP_DATE ERROR  impossible calendar date
   FR5_FOLLOW_UP_BEFORE_SCREENING      ERROR  follow_up_date < screening_date
   FR5_FOLLOW_UP_OUTSIDE_WINDOW        ERROR  follow-up > FOLLOW_UP_WINDOW_DAYS after screening
                                               (default 30; configurable via config.toml)
@@ -80,11 +82,12 @@ class RuleResult:
 def run_rules(records: list[DsfeRecord]) -> list[RuleResult]:
     findings: list[RuleResult] = []
     for record in records:
+        screening_date = _parse_iso_date(record.screening_date)
         findings.extend(_file_format_validation(record))
-        findings.extend(_data_structure_validation(record))
+        findings.extend(_data_structure_validation(record, screening_date))
         findings.extend(_value_set_validation(record))
         findings.extend(_threshold_logic_validation(record))
-        findings.extend(_follow_up_validation(record))
+        findings.extend(_follow_up_validation(record, screening_date))
         findings.extend(_exclusion_validation(record))
     return findings
 
@@ -103,7 +106,7 @@ def _file_format_validation(record: DsfeRecord) -> Iterable[RuleResult]:
             )
 
 
-def _data_structure_validation(record: DsfeRecord) -> Iterable[RuleResult]:
+def _data_structure_validation(record: DsfeRecord, screening_date: date | None) -> Iterable[RuleResult]:
     if record.measure_id and record.measure_id != MEASURE_ID:
         yield _result(record, "FR2_INVALID_MEASURE_ID", "measure_id",
                       f"measure_id must be '{MEASURE_ID}'. Received: '{record.measure_id}'.",
@@ -127,9 +130,13 @@ def _data_structure_validation(record: DsfeRecord) -> Iterable[RuleResult]:
                           f"screening_score must be an integer. Received: '{record.screening_score}'.",
                           "data_structure_validation")
     # NEW v0.2
-    if record.screening_date and not _ISO_DATE_RE.match(record.screening_date):
+    if record.screening_date and not _ISO_DATE_RE.fullmatch(record.screening_date):
         yield _result(record, "FR2_INVALID_SCREENING_DATE_FORMAT", "screening_date",
                       f"screening_date must use YYYY-MM-DD format. Received: '{record.screening_date}'.",
+                      "data_structure_validation")
+    elif record.screening_date and screening_date is None:
+        yield _result(record, "FR2_IMPOSSIBLE_SCREENING_DATE", "screening_date",
+                      "screening_date is not a possible calendar date.",
                       "data_structure_validation")
     if record.measure_year and not _YEAR_RE.match(record.measure_year):
         yield _result(record, "FR2_INVALID_MEASURE_YEAR_FORMAT", "measure_year",
@@ -161,14 +168,23 @@ def _threshold_logic_validation(record: DsfeRecord) -> Iterable[RuleResult]:
     if threshold is None:
         return
     score = int(float(record.screening_score))
-    if score >= threshold and not record.follow_up_code:
+    if score < threshold:
+        return
+    if not record.follow_up_code:
         yield _result(record, "FR4_POSITIVE_SCREEN_MISSING_FOLLOW_UP_CODE", "follow_up_code",
                       f"{record.screening_tool} score {score} meets threshold ({threshold}). "
                       "A qualifying follow-up code is required.",
                       "threshold_logic_validation")
+    elif not record.follow_up_date:
+        yield _result(record,
+                      "FR4_POSITIVE_SCREEN_WITH_CODE_FOLLOW_UP_TIMING_UNVERIFIABLE_MISSING_DATE",
+                      "follow_up_date",
+                      "Positive screen has a follow-up code but no follow_up_date. "
+                      "Follow-up timing cannot be verified.",
+                      "threshold_logic_validation")
 
 
-def _follow_up_validation(record: DsfeRecord) -> Iterable[RuleResult]:
+def _follow_up_validation(record: DsfeRecord, screening_date: date | None) -> Iterable[RuleResult]:
     if not record.follow_up_code and not record.follow_up_date:
         return
     if record.follow_up_code and record.follow_up_code not in FOLLOW_UP_CODES:
@@ -176,25 +192,24 @@ def _follow_up_validation(record: DsfeRecord) -> Iterable[RuleResult]:
                       f"follow_up_code '{record.follow_up_code}' is not a qualifying code. "
                       f"Approved: {sorted(FOLLOW_UP_CODES)}.",
                       "follow_up_validation")
-    screening_date = _parse_iso_date(record.screening_date)
     follow_up_date = _parse_iso_date(record.follow_up_date)
     if record.follow_up_date and follow_up_date is None:
-        yield _result(record, "FR5_INVALID_FOLLOW_UP_DATE", "follow_up_date",
-                      f"follow_up_date must use YYYY-MM-DD format. Received: '{record.follow_up_date}'.",
-                      "follow_up_validation")
-        return
-    if screening_date is None:
-        if record.screening_date:
-            yield _result(record, "FR5_INVALID_SCREENING_DATE", "screening_date",
-                          f"screening_date must use YYYY-MM-DD format. Received: '{record.screening_date}'.",
+        if _ISO_DATE_RE.fullmatch(record.follow_up_date):
+            yield _result(record, "FR5_IMPOSSIBLE_FOLLOW_UP_DATE", "follow_up_date",
+                          "follow_up_date is not a possible calendar date.",
                           "follow_up_validation")
+        else:
+            yield _result(record, "FR5_INVALID_FOLLOW_UP_DATE", "follow_up_date",
+                          f"follow_up_date must use YYYY-MM-DD format. Received: '{record.follow_up_date}'.",
+                          "follow_up_validation")
+    if screening_date is None or follow_up_date is None:
         return
-    if follow_up_date and follow_up_date < screening_date:
+    if follow_up_date < screening_date:
         yield _result(record, "FR5_FOLLOW_UP_BEFORE_SCREENING", "follow_up_date",
                       f"follow_up_date ({record.follow_up_date}) is before "
                       f"screening_date ({record.screening_date}).",
                       "follow_up_validation")
-    elif follow_up_date and (follow_up_date - screening_date).days > FOLLOW_UP_WINDOW_DAYS:
+    elif (follow_up_date - screening_date).days > FOLLOW_UP_WINDOW_DAYS:
         delta = (follow_up_date - screening_date).days
         yield _result(record, "FR5_FOLLOW_UP_OUTSIDE_WINDOW", "follow_up_date",
                       f"Follow-up must be within {FOLLOW_UP_WINDOW_DAYS} days. Gap was {delta} days.",
@@ -229,7 +244,7 @@ def _result(record: DsfeRecord, rule_id: str, field: str, message: str, stage: s
 
 
 def _parse_iso_date(value: str) -> date | None:
-    if not value or not _ISO_DATE_RE.match(value):
+    if not value or not _ISO_DATE_RE.fullmatch(value):
         return None
     try:
         return date.fromisoformat(value)
