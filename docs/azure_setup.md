@@ -2,15 +2,22 @@
 
 The standard package has no mandatory cloud dependency.
 
-Install the optional Azure path when you want to connect the demo to Azure AI Search and Azure OpenAI:
+For Azure OpenAI alone, run `pip install -e ".[ai]"` from the repository root.
+For Azure OpenAI and Azure AI Search together, install the Azure extra:
 
 ```bash
 pip install -e ".[azure]"
 ```
 
+Check both SDKs without credentials or provider calls in the same environment:
+
+```bash
+python -c "from openai import AzureOpenAI; from azure.search.documents import SearchClient"
+```
+
 ## Azure OpenAI
 
-Set these environment variables:
+For a live run with synthetic inputs, set these environment variables:
 
 ```bash
 AZURE_OPENAI_ENDPOINT=https://<resource-name>.openai.azure.com/

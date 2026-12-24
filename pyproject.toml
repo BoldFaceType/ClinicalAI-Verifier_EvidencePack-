@@ -16,6 +16,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ai = ["openai>=1.84,<2"]
+azure = [
+  "openai>=1.84,<2",
+  "azure-search-documents>=11.6,<12",
+]
 parquet = [
   "pyarrow>=15,<18"
 ]
