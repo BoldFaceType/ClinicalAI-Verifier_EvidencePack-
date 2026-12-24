@@ -71,3 +71,27 @@ class TypedValueTests(unittest.TestCase):
     @unittest.skipUnless(find_spec("pyarrow"), "requires parquet extra")
     def test_parquet_matches_csv(self):
         self.check_format("parquet")
+
+    def check_missing_member_id(self, extension):
+        values = [None, "", "  ", 0, False, "false", [], {}]
+        if extension == "parquet":
+            # Parquet cannot encode an empty struct without child fields.
+            values[-1] = {"id": None}
+        for model in (dsfe.DsfeRowModel, None):
+            for value in values:
+                with (
+                    self.subTest(model=model, extension=extension, member_id=value),
+                    patch.object(dsfe, "DsfeRowModel", model),
+                ):
+                    findings = self.findings(ROW | {"member_id": value}, extension)
+                    self.assertEqual(
+                        [item["rule_id"] for item in findings], ["FR1_MISSING_MEMBER_ID"]
+                    )
+
+    def test_missing_member_id_csv_and_ndjson(self):
+        for extension in ("csv", "ndjson"):
+            self.check_missing_member_id(extension)
+
+    @unittest.skipUnless(find_spec("pyarrow"), "requires parquet extra")
+    def test_missing_member_id_parquet(self):
+        self.check_missing_member_id("parquet")
