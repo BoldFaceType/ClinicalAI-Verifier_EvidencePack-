@@ -38,12 +38,9 @@ def quote_pairs(items, quote_key: str) -> set[tuple[str, str]]:
     return pairs
 
 
-def run_case(case: dict) -> None:
+def observe(case: dict, notes_override: Path | None = None) -> list:
     claim = fixture_path(case["claim_response"])
-    notes = fixture_path(case["notes_dir"])
-    expected = quote_pairs(case["expected_verified_quotes"], "quote")
-    rejected = quote_pairs(case["expected_rejected_quotes"], "quote")
-
+    notes = notes_override or fixture_path(case["notes_dir"])
     with TemporaryDirectory(prefix="evidence-golden-") as temp:
         logs = io.StringIO()
         with redirect_stdout(logs), redirect_stderr(logs):
@@ -56,7 +53,16 @@ def run_case(case: dict) -> None:
     # Deterministic output lists accepted excerpts directly; no AI audit is expected.
     if packet["ai_audit"] is not None:
         raise ValueError("deterministic run unexpectedly produced an AI audit")
-    excerpts = packet["evidence_excerpts"]
+    return packet["evidence_excerpts"]
+
+
+def run_case(case: dict) -> None:
+    check_case(case, observe(case))
+
+
+def check_case(case: dict, excerpts: list) -> None:
+    expected = quote_pairs(case["expected_verified_quotes"], "quote")
+    rejected = quote_pairs(case["expected_rejected_quotes"], "quote")
     observed = quote_pairs(excerpts, "excerpt")
     missing, unexpected = expected - observed, rejected & observed
     if missing or unexpected:
