@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
@@ -53,11 +54,28 @@ def _packet_directory(output_dir: Path, export_zip: bool) -> Iterator[Path]:
                 entry.external_attr = 0o100600 << 16
                 entry.compress_type = ZIP_STORED
                 archive.writestr(entry, (directory / name).read_bytes())
-        for name in (*members, temporary.name):
-            if (output_dir / name).is_dir():
-                raise IsADirectoryError(output_dir / name)
-        for name in (*members, temporary.name):
-            (directory / name).replace(output_dir / name)
+        # Keep previous inodes available until every replacement succeeds.
+        # Snapshot all existing targets before publishing the first file.
+        backups = {}
+        names = (*members, temporary.name)
+        for name in names:
+            target = output_dir / name
+            if target.is_dir():
+                raise IsADirectoryError(target)
+            if target.exists() or target.is_symlink():
+                backup = directory / f"{name}.previous"
+                os.link(target, backup, follow_symlinks=False)
+                backups[name] = backup
+
+        with ExitStack() as rollback:
+            for name in names:
+                target = output_dir / name
+                (directory / name).replace(target)
+                if name in backups:
+                    rollback.callback(os.replace, backups[name], target)
+                else:
+                    rollback.callback(target.unlink)
+            rollback.pop_all()
 
 
 def run_packaging(

@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import unittest
@@ -76,3 +77,42 @@ class ZipTests(unittest.TestCase):
         with patch.object(ZipFile, "writestr", side_effect=OSError("write failed")):
             self.invoke("--zip", expected=2)
         self.assertEqual(self.snapshot(), before)
+
+    def test_publication_failure_restores_previous_generation_or_empty_destination(self):
+        second = self.output.parent / "second.json"
+        second.write_text(json.dumps({**json.loads(DENIED.read_bytes()), "outcome": "partial"}))
+        self.output.mkdir()
+        (self.output / "unrelated.txt").write_bytes(b"keep me")
+        replace = Path.replace
+        for reuse in (False, True):
+            if reuse:
+                self.invoke("--zip")
+            before = self.snapshot()
+            for failed in [*MEMBERS, self.archive.name]:
+                with self.subTest(reuse=reuse, failed=failed):
+
+                    def fail_at(source, target):
+                        if target == self.output / failed:
+                            raise OSError("injected publication failure")
+                        return replace(source, target)
+
+                    with patch.object(Path, "replace", fail_at):
+                        stdout = self.invoke("--zip", claim=second, expected=2)
+                    self.assertIn("injected publication failure", stdout)
+                    self.assertNotIn("appeal_packet_generated", stdout)
+                    self.assertNotIn("Appeal packet generated", stdout)
+                    after = self.snapshot()
+                    self.assertEqual(before.keys(), after.keys())
+                    for name, data in before.items():
+                        self.assertEqual(
+                            hashlib.sha256(data).digest(),
+                            hashlib.sha256(after[name]).digest(),
+                            name,
+                        )
+        self.invoke("--zip", claim=second)
+        after = self.snapshot()
+        for name in [*MEMBERS, self.archive.name]:
+            self.assertNotEqual(before[name], after[name])
+        with ZipFile(self.archive) as archive:
+            for name in MEMBERS:
+                self.assertEqual(archive.read(name), after[name])

@@ -87,7 +87,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--zip",
         action="store_true",
-        help="Also save the packet JSON, PDF, and summary in an unencrypted appeal_packet.zip.",
+        help="Also save the packet JSON, PDF, and summary in an unencrypted appeal_packet.zip. "
+        "Replacing existing files requires hard-link support.",
     )
     parser.add_argument(
         "--no-color",
