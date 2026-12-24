@@ -41,6 +41,11 @@ def _document_note(filename: str, resource: dict) -> ClinicalNote:
         if not isinstance(data, str):
             reason = "missing or invalid attachment data"
             continue
+        # Some Python versions accept extra padding after a complete quartet.
+        data = re.sub(r"[ \t\r\n]", "", data)
+        if len(data) % 4 or data.endswith("==="):
+            reason = "invalid base64 or UTF-8 attachment data"
+            continue
         try:
             text = base64.b64decode(data, validate=True).decode("utf-8")
         except ValueError:

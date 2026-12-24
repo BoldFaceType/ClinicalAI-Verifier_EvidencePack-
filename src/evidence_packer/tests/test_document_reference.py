@@ -47,6 +47,25 @@ class DocumentReferenceTests(unittest.TestCase):
         self.assertEqual(packet["evidence_excerpts"][0]["source"], note.source)
         self.assertIn("Prior auth", packet["evidence_excerpts"][0]["excerpt"])
 
+    def test_excess_padding_does_not_shadow_later_text(self):
+        bad = {**INLINE, "data": "YWJj===="}
+        self.write("fallback.json", bad, {**INLINE, "data": "eHl6"})
+        self.write("bad.json", bad)
+        skipped = []
+        (note,) = load_clinical_notes(self.notes, skipped_notes=skipped)
+        self.assertEqual((note.source, note.text), ("fallback.json#doc-1", "xyz"))
+        self.assertEqual(
+            skipped,
+            [{"filename": "bad.json", "reason": "invalid base64 or UTF-8 attachment data"}],
+        )
+
+    def test_valid_padding_and_whitespace(self):
+        for data, expected in [("YQ==", "a"), ("YWI=", "ab"), (" IGFi\r\nYyA=\t", " abc ")]:
+            with self.subTest(data=data):
+                self.write("doc.json", {**INLINE, "data": data})
+                (note,) = load_clinical_notes(self.notes)
+                self.assertEqual(note.text, expected)
+
     def test_mixed_folder(self):
         self.write("url.json", URL)
         self.write("pdf.json", {**INLINE, "contentType": "application/pdf"})
