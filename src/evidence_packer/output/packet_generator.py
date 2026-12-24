@@ -12,6 +12,7 @@ from evidence_packer.strategy.evidence_mapper import EvidencePlan
 def generate_appeal_packet(
     *,
     output_dir: Path,
+    published_dir: Path | None = None,
     claim_response_path: Path,
     outcome: str,
     denial_code: str,
@@ -45,7 +46,7 @@ def generate_appeal_packet(
         "extraction": extraction,
         "skipped_notes": skipped_notes or [],
         "appeal_ready": bool(excerpts),
-        "packet_pdf": str(packet_path),
+        "packet_pdf": str((published_dir or output_dir) / packet_path.name),
     }
     if evidence_plan.category == "unmapped":
         manifest["warning"] = "No evidence strategy matched this denial. Manual review required."
