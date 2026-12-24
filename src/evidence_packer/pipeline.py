@@ -79,6 +79,7 @@ def run_packaging(
         outcome=denial.outcome,
         denial_code=denial.denial_code,
         denial_text=denial.denial_text,
+        denial_reasons=model.reasons,
         evidence_plan=evidence_plan,
         excerpts=excerpts,
         ai_audit=ai_audit_payload,

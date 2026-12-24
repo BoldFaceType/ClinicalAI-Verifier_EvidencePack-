@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from evidence_packer.models.fhir_models import EvidenceExcerpt
+from evidence_packer.models.fhir_models import DenialReason, EvidenceExcerpt
 from evidence_packer.scoring import DETERMINISTIC_V1
 from evidence_packer.strategy.evidence_mapper import EvidencePlan
 
@@ -18,6 +18,7 @@ def generate_appeal_packet(
     evidence_plan: EvidencePlan,
     excerpts: list[EvidenceExcerpt],
     ai_audit: dict[str, object] | None = None,
+    denial_reasons: list[DenialReason] | None = None,
 ) -> dict[str, object]:
     output_dir.mkdir(parents=True, exist_ok=True)
     packet_path = output_dir / "appeal_packet.pdf"
@@ -30,6 +31,9 @@ def generate_appeal_packet(
         "outcome": outcome,
         "denial_code": denial_code,
         "denial_text": denial_text,
+        "denial_reasons": [
+            {"code": reason.code, "text": reason.text} for reason in denial_reasons or []
+        ],
         "strategy_category": evidence_plan.category,
         "required_documents": list(required_documents),
         "scoring_version": DETERMINISTIC_V1.version,
