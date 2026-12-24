@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import textwrap
 from pathlib import Path
 
 from evidence_packer.models.fhir_models import DenialReason, EvidenceExcerpt
@@ -82,8 +83,27 @@ def _format_ai_audit_lines(ai_audit: dict[str, object] | None) -> list[str]:
 _LINES_PER_PAGE = 50
 
 
+# Courier advances 600/1000 em per character. Leave one column of slack
+# for glyph overhang inside the 72pt margins of a 612pt Letter page.
+_COLUMNS = (612 - 2 * 72) * 1000 // (12 * 600) - 1
+_COMPARISONS = str.maketrans({"≥": ">=", "≤": "<=", "≠": "!="})
+
+
+def _pdf_lines(line: str) -> list[str]:
+    # Convert before measuring so expanded comparisons and diagnostic markers fit.
+    printable = []
+    for char in line.translate(_COMPARISONS):
+        if char.isspace():
+            printable.append(" ")
+        elif char.isprintable() and char.encode("cp1252", errors="ignore"):
+            printable.append(char)
+        else:
+            printable.append(f"[U+{ord(char):04X}]")
+    return textwrap.wrap("".join(printable), width=_COLUMNS, break_on_hyphens=False) or [""]
+
+
 def _write_simple_pdf(path: Path, *, title: str, lines: list[str]) -> None:
-    text_lines = [title, "", *lines]
+    text_lines = [row for line in (title, "", *lines) for row in _pdf_lines(line)]
     pages = [
         text_lines[i : i + _LINES_PER_PAGE] for i in range(0, len(text_lines), _LINES_PER_PAGE)
     ]
@@ -96,7 +116,7 @@ def _write_simple_pdf(path: Path, *, title: str, lines: list[str]) -> None:
             + " ".join(f"({_escape_pdf_text(line)}) Tj T*" for line in page_lines)
             + " ET"
         )
-        content_bytes = content.encode("latin-1", errors="replace")
+        content_bytes = content.encode("cp1252")
         page_objs.append(
             f"{page_num} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
             f"/Contents {page_num + 1} 0 R /Resources << /Font << /F1 {font_obj} 0 R >> >> >> "
@@ -112,7 +132,7 @@ def _write_simple_pdf(path: Path, *, title: str, lines: list[str]) -> None:
         b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
         f"2 0 obj << /Type /Pages /Kids [{kids}] /Count {len(pages)} >> endobj\n".encode("ascii"),
         *page_objs,
-        f"{font_obj} 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n".encode(
+        f"{font_obj} 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >> endobj\n".encode(
             "ascii"
         ),
     ]
