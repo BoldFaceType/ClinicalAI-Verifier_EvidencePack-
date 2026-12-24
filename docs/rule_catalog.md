@@ -32,3 +32,8 @@ The [engine](../src/preflight_validator/rules/engine.py) checks records in input
 | `FR6_INVALID_PRIOR_YEAR_DEPRESSION_FLAG` | Exclusion | ERROR | Nonempty prior-year depression flag is unrecognized. | Use true or false. |
 | `FR6_MEMBER_EXCLUDED_BIPOLAR_HISTORY` | Exclusion | WARN | Bipolar history flag is true. | Review the documented exclusion. |
 | `FR6_MEMBER_EXCLUDED_PRIOR_DEPRESSION` | Exclusion | WARN | Prior-year depression diagnosis flag is true. | Review the documented exclusion. |
+
+## Date rule transition
+
+This catalog describes date rules v1 (the original engine has no version marker).
+Engines declaring `DATE_RULE_VERSION = 2` use the [v2 catalog](rule_catalog_v2.md).
